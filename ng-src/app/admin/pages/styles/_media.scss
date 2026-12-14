@@ -5,11 +5,19 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem;
   padding: 2.25rem; margin: 1.25rem; border-radius: var(--radius);
   border: 2px dashed var(--border-strong); cursor: pointer; text-align: center;
-  transition: var(--transition-fast);
+  transition: var(--transition-fast); position: relative;
   .dz-ico { font-size: 1.8rem; color: var(--accent); margin-bottom: 0.3rem; }
   small { color: var(--text-muted); }
-  .dz-progress { color: var(--accent); font-weight: 600; margin-top: 0.5rem; }
+  .dz-progress { color: var(--accent); font-weight: 600; margin-top: 0.5rem;
+    /* The live region is always rendered so "Uploading" is announced; while empty, keep it out of the flex gap. */
+    &:empty { position: absolute; margin: 0; } }
   &:hover, &.drag { border-color: var(--accent); background: var(--accent-soft); }
+  &:has(input:focus-visible) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type='file'] {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  &.busy { cursor: progress; }
 }
 .media-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem;
@@ -18,8 +26,10 @@
   margin: 0; border-radius: var(--radius); overflow: hidden; background: var(--bg-primary);
   border: 1px solid var(--border-color); box-shadow: var(--shadow-xs);
   transition: transform var(--transition-normal), box-shadow var(--transition-normal);
-  &:hover { transform: translateY(-4px); box-shadow: var(--shadow-md);
-    .media-actions { opacity: 1; } }
+  &:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+  /* Actions were hover-only: invisible to keyboard users tabbing onto them and to touch screens. */
+  &:hover, &:focus-within { .media-actions { opacity: 1; } }
+  @media (hover: none) { .media-actions { opacity: 1; } }
   .media-thumb { aspect-ratio: 4 / 3; background: var(--bg-tertiary);
     img { width: 100%; height: 100%; object-fit: cover; display: block; } }
   figcaption { padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.1rem;

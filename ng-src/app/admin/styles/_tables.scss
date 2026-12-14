@@ -61,4 +61,5 @@ brand-data-table {
   &.on { background: rgba(16, 185, 129, 0.15); color: #059669; }
   &.off { background: var(--bg-tertiary); color: var(--text-muted); }
 }
+[data-theme='dark'] .badge.on { background: rgba(52, 211, 153, 0.16); color: #34d399; }
 .tag { font-size: 0.74rem; color: var(--text-secondary); margin-right: 0.35rem; }

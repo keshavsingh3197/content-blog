@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, ViewEncapsulation, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -27,60 +27,65 @@ interface NavLink {
   imports: [CommonModule, RouterModule, ToastHostComponent],
   template: `
     <div class="admin-shell">
-      <aside class="admin-sidebar" [class.open]="menuOpen">
+      <aside id="admin-sidebar" class="admin-sidebar" [class.open]="menuOpen">
         <div class="admin-brand">
-          <span class="admin-brand-mark"><i class="fas fa-shield-halved"></i></span>
+          <span class="admin-brand-mark" aria-hidden="true"><i class="fas fa-shield-halved"></i></span>
           <span class="admin-brand-text">Admin<span>Console</span></span>
         </div>
 
-        <nav class="admin-nav">
+        <nav class="admin-nav" aria-label="Admin sections">
           <ng-container *ngFor="let link of visibleLinks()">
             <a class="admin-nav-link"
                [routerLink]="link.path"
                [routerLinkActive]="'active'"
                [routerLinkActiveOptions]="{ exact: link.exact }"
+               ariaCurrentWhenActive="page"
                (click)="menuOpen = false">
-              <i class="fas" [ngClass]="link.icon"></i>
+              <i class="fas" [ngClass]="link.icon" aria-hidden="true"></i>
               <span>{{ link.label }}</span>
-              <span class="admin-nav-dot"></span>
+              <span class="admin-nav-dot" aria-hidden="true"></span>
             </a>
           </ng-container>
         </nav>
 
         <a class="admin-nav-link" [href]="idpUrl" target="_blank" rel="noopener">
-          <i class="fas fa-user-shield"></i>
+          <i class="fas fa-user-shield" aria-hidden="true"></i>
           <span>Identity &amp; account</span>
-          <i class="fas fa-arrow-up-right-from-square" style="margin-left:auto;font-size:0.75em;opacity:0.6"></i>
+          <span class="visually-hidden">(opens in a new tab)</span>
+          <i class="fas fa-arrow-up-right-from-square admin-nav-external" aria-hidden="true"></i>
         </a>
 
         <div class="admin-sidebar-foot">
           <div class="admin-user-chip">
-            <span class="admin-avatar">{{ initials() }}</span>
+            <span class="admin-avatar" aria-hidden="true">{{ initials() }}</span>
             <span class="admin-user-meta">
               <strong>{{ user()?.displayName }}</strong>
               <small>{{ topRole() }}</small>
             </span>
           </div>
-          <button class="admin-logout" (click)="logout()">
-            <i class="fas fa-arrow-right-from-bracket"></i> Sign out
+          <button type="button" class="admin-logout" (click)="logout()">
+            <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out
           </button>
         </div>
       </aside>
 
       <div class="admin-main">
         <header class="admin-topbar">
-          <button class="admin-burger" (click)="menuOpen = !menuOpen" aria-label="Toggle menu">
-            <i class="fas fa-bars"></i>
+          <button type="button" class="admin-burger" (click)="menuOpen = !menuOpen"
+                  aria-label="Toggle menu" aria-controls="admin-sidebar" [attr.aria-expanded]="menuOpen">
+            <i class="fas" [class.fa-bars]="!menuOpen" [class.fa-xmark]="menuOpen" aria-hidden="true"></i>
           </button>
           <div class="admin-topbar-spacer"></div>
-          <a class="admin-topbar-btn" routerLink="/" title="View site">
-            <i class="fas fa-arrow-up-right-from-square"></i>
+          <a class="admin-topbar-btn" routerLink="/" title="View site" aria-label="View site">
+            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
           </a>
-          <button class="admin-topbar-btn" (click)="theme.toggle()" aria-label="Toggle theme">
-            <i class="fas" [class.fa-sun]="theme.theme() === 'dark'" [class.fa-moon]="theme.theme() === 'light'"></i>
+          <button type="button" class="admin-topbar-btn" (click)="theme.toggle()"
+                  [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+                  [title]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'">
+            <i class="fas" [class.fa-sun]="theme.theme() === 'dark'" [class.fa-moon]="theme.theme() === 'light'" aria-hidden="true"></i>
           </button>
-          <div class="admin-topbar-user">
-            <span class="admin-avatar sm">{{ initials() }}</span>
+          <div class="admin-topbar-user" [title]="user()?.displayName ?? ''">
+            <span class="admin-avatar sm" aria-hidden="true">{{ initials() }}</span>
           </div>
         </header>
 
@@ -89,7 +94,7 @@ interface NavLink {
         </main>
       </div>
 
-      <div class="admin-backdrop" [class.show]="menuOpen" (click)="menuOpen = false"></div>
+      <div class="admin-backdrop" [class.show]="menuOpen" (click)="menuOpen = false" aria-hidden="true"></div>
     </div>
 
     <app-toast-host></app-toast-host>
@@ -139,6 +144,12 @@ export class AdminLayoutComponent {
     const roles = this.user()?.roles ?? [];
     return AdminLayoutComponent.RolePrecedence.find(r => roles.includes(r)) ?? 'Viewer';
   });
+
+  /** Escape dismisses the off-canvas sidebar on narrow screens, as the backdrop click does. */
+  @HostListener('document:keydown.escape')
+  closeMenu(): void {
+    if (this.menuOpen) this.menuOpen = false;
+  }
 
   logout(): void {
     this.auth.logout().subscribe({

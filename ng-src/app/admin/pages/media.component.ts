@@ -22,13 +22,17 @@ import { MediaListItem } from '../admin.models';
     </section>
 
     <div class="panel" *ngIf="canWrite()">
-      <label class="dropzone" [class.drag]="dragging()"
+      <!-- The input stays focusable (visually hidden, not [hidden]) so Tab + Space/Enter opens the picker. -->
+      <label class="dropzone" [class.drag]="dragging()" [class.busy]="uploading()"
              (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
-        <input type="file" hidden accept="image/*" (change)="onPick($event)">
-        <span class="dz-ico"><i class="fas fa-cloud-arrow-up"></i></span>
+        <input type="file" accept="image/*" (change)="onPick($event)" [disabled]="uploading()"
+               aria-describedby="media-upload-hint">
+        <span class="dz-ico" aria-hidden="true"><i class="fas fa-cloud-arrow-up"></i></span>
         <strong>Drop an image here or click to upload</strong>
-        <small class="muted">PNG, JPG, GIF or WebP · up to 5 MB</small>
-        <span class="dz-progress" *ngIf="uploading()"><i class="fas fa-spinner fa-spin"></i> Uploading…</span>
+        <small id="media-upload-hint" class="muted">PNG, JPG, GIF or WebP · up to 5 MB</small>
+        <span class="dz-progress" role="status" aria-live="polite">
+          <ng-container *ngIf="uploading()"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Uploading…</ng-container>
+        </span>
       </label>
     </div>
 
@@ -44,14 +48,16 @@ import { MediaListItem } from '../admin.models';
           <span class="media-meta">{{ size(m.size) }}</span>
         </figcaption>
         <div class="media-actions">
-          <button class="icon-btn" (click)="copy(m)" title="Copy URL"><i class="fas fa-copy"></i></button>
-          <button class="icon-btn danger" (click)="remove(m)" title="Delete" *ngIf="canWrite()">
-            <i class="fas fa-trash"></i></button>
+          <button type="button" class="icon-btn" (click)="copy(m)" title="Copy URL"
+                  [attr.aria-label]="'Copy URL of ' + m.fileName"><i class="fas fa-copy" aria-hidden="true"></i></button>
+          <button type="button" class="icon-btn danger" (click)="remove(m)" title="Delete" *ngIf="canWrite()"
+                  [attr.aria-label]="'Delete ' + m.fileName">
+            <i class="fas fa-trash" aria-hidden="true"></i></button>
         </div>
       </figure>
 
       <div class="empty-card" *ngIf="!loading() && items().length === 0">
-        <i class="fas fa-photo-film"></i><p>No media yet.</p>
+        <i class="fas fa-photo-film" aria-hidden="true"></i><p>No media yet.</p>
       </div>
     </div>
   `,
