@@ -35,8 +35,8 @@ import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-
         <h1 class="page-title">Comments</h1>
         <p class="page-sub">Reader comments across the blog. Newest first.</p>
       </div>
-      <button class="btn-primary" (click)="reload()" [disabled]="loading()">
-        <i class="fas fa-rotate" [class.fa-spin]="loading()"></i> Refresh
+      <button type="button" class="btn-primary" (click)="reload()" [disabled]="loading()" [attr.aria-busy]="loading()">
+        <i class="fas fa-rotate" [class.fa-spin]="loading()" aria-hidden="true"></i> Refresh
       </button>
     </section>
 
@@ -73,20 +73,25 @@ import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-
             </td>
             <td class="row-actions">
               <ng-container *ngIf="!c.isDeleted">
-                <button class="icon-btn" *ngIf="!c.isHidden" title="Hide from the page"
-                        (click)="hide(c)"><i class="fas fa-eye-slash"></i></button>
-                <button class="icon-btn" *ngIf="c.isHidden" title="Put back on the page"
-                        (click)="unhide(c)"><i class="fas fa-eye"></i></button>
-                <button class="icon-btn danger" title="Delete permanently"
-                        (click)="remove(c)"><i class="fas fa-trash"></i></button>
+                <button type="button" class="icon-btn" *ngIf="!c.isHidden" title="Hide from the page"
+                        aria-label="Hide from the page"
+                        (click)="hide(c)"><i class="fas fa-eye-slash" aria-hidden="true"></i></button>
+                <button type="button" class="icon-btn" *ngIf="c.isHidden" title="Put back on the page"
+                        aria-label="Put back on the page"
+                        (click)="unhide(c)"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                <button type="button" class="icon-btn danger" title="Delete permanently"
+                        aria-label="Delete permanently"
+                        (click)="remove(c)"><i class="fas fa-trash" aria-hidden="true"></i></button>
               </ng-container>
-              <button class="icon-btn danger" title="Stop this account commenting"
+              <button type="button" class="icon-btn danger" title="Stop this account commenting"
+                      [attr.aria-label]="'Stop ' + c.displayName + ' commenting'"
                       (click)="ban(c)" *ngIf="!isBanned(c.userId)">
-                <i class="fas fa-user-slash"></i>
+                <i class="fas fa-user-slash" aria-hidden="true"></i>
               </button>
-              <button class="icon-btn" title="Allow this account to comment again"
+              <button type="button" class="icon-btn" title="Allow this account to comment again"
+                      [attr.aria-label]="'Allow ' + c.displayName + ' to comment again'"
                       (click)="unban(c.userId)" *ngIf="isBanned(c.userId)">
-                <i class="fas fa-user-check"></i>
+                <i class="fas fa-user-check" aria-hidden="true"></i>
               </button>
             </td>
           </tr>
@@ -112,8 +117,9 @@ import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-
             <td class="muted">{{ b.reason || '—' }}</td>
             <td class="muted">{{ b.createdAt | date: 'dd MMM yyyy' }}</td>
             <td class="row-actions">
-              <button class="icon-btn" title="Unblock" (click)="unban(b.userId)">
-                <i class="fas fa-user-check"></i>
+              <button type="button" class="icon-btn" title="Unblock" (click)="unban(b.userId)"
+                      [attr.aria-label]="'Unblock ' + b.displayName">
+                <i class="fas fa-user-check" aria-hidden="true"></i>
               </button>
             </td>
           </tr>

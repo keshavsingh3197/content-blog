@@ -17,27 +17,27 @@ import { ADMIN_APP_URL } from '../../core/api.config';
   template: `
     <section class="page-head">
       <div>
-        <h1 class="page-title">Welcome back, {{ firstName() }} 👋</h1>
+        <h1 class="page-title">Welcome back, {{ firstName() }} <span aria-hidden="true">👋</span></h1>
         <p class="page-sub">Here's an overview of your content platform.</p>
       </div>
       <a class="btn-primary" routerLink="/admin/content/new" *ngIf="canWrite()">
-        <i class="fas fa-plus"></i> New topic
+        <i class="fas fa-plus" aria-hidden="true"></i> New topic
       </a>
     </section>
 
-    <div class="stat-grid">
+    <div class="stat-grid" role="group" aria-label="Content at a glance" [attr.aria-busy]="loading()">
       <div class="stat-tile a">
-        <span class="stat-ico"><i class="fas fa-file-lines"></i></span>
+        <span class="stat-ico" aria-hidden="true"><i class="fas fa-file-lines"></i></span>
         <div><span class="stat-value">{{ loading() ? '…' : (contentError() ? '—' : contentCount()) }}</span><span class="stat-name">Topics</span>
           <small class="muted stat-status" *ngIf="contentError()">unavailable</small></div>
       </div>
       <div class="stat-tile b">
-        <span class="stat-ico"><i class="fas fa-circle-check"></i></span>
+        <span class="stat-ico" aria-hidden="true"><i class="fas fa-circle-check"></i></span>
         <div><span class="stat-value">{{ loading() ? '…' : (contentError() ? '—' : publishedCount()) }}</span><span class="stat-name">Published</span>
           <small class="muted stat-status" *ngIf="contentError()">unavailable</small></div>
       </div>
       <div class="stat-tile c">
-        <span class="stat-ico"><i class="fas fa-images"></i></span>
+        <span class="stat-ico" aria-hidden="true"><i class="fas fa-images"></i></span>
         <div><span class="stat-value">{{ loading() ? '…' : (mediaError() ? '—' : mediaCount()) }}</span><span class="stat-name">Media files</span>
           <small class="muted stat-status" *ngIf="mediaError()">unavailable</small></div>
       </div>
@@ -47,18 +47,19 @@ import { ADMIN_APP_URL } from '../../core/api.config';
         Accounts live at the identity provider; the quick action below links straight to them.
       -->
       <div class="stat-tile" [class.ok]="twoFa()" [class.warn]="!twoFa()">
-        <span class="stat-ico"><i class="fas" [class.fa-lock]="twoFa()" [class.fa-lock-open]="!twoFa()"></i></span>
+        <span class="stat-ico" aria-hidden="true"><i class="fas" [class.fa-lock]="twoFa()" [class.fa-lock-open]="!twoFa()"></i></span>
         <div>
           <span class="stat-value">{{ twoFa() ? 'On' : 'Off' }}</span>
           <span class="stat-name">Your 2FA</span>
         </div>
-        <a *ngIf="!twoFa()" class="stat-cta" [href]="idpUrl + '/security'" target="_blank" rel="noopener">Enable</a>
+        <a *ngIf="!twoFa()" class="stat-cta" [href]="idpUrl + '/security'" target="_blank" rel="noopener"
+           aria-label="Enable two-factor authentication (opens in a new tab)">Enable</a>
       </div>
     </div>
 
     <!-- Architecture at a glance -->
     <div class="panel diagram-panel">
-      <div class="panel-head"><i class="fas fa-diagram-project"></i> How it fits together</div>
+      <h2 class="panel-head"><i class="fas fa-diagram-project" aria-hidden="true"></i> How it fits together</h2>
       <div class="arch">
         <div class="arch-node ui">
           <i class="fas fa-window-maximize"></i>
@@ -97,22 +98,22 @@ import { ADMIN_APP_URL } from '../../core/api.config';
 
     <!-- Quick actions -->
     <div class="panel">
-      <div class="panel-head"><i class="fas fa-bolt"></i> Quick actions</div>
+      <h2 class="panel-head"><i class="fas fa-bolt" aria-hidden="true"></i> Quick actions</h2>
       <div class="quick-grid">
         <a class="quick-card" routerLink="/admin/content">
-          <span class="quick-ico q1"><i class="fas fa-file-lines"></i></span>
+          <span class="quick-ico q1" aria-hidden="true"><i class="fas fa-file-lines"></i></span>
           <strong>Manage content</strong><small>Create, edit &amp; publish topics</small>
         </a>
         <a class="quick-card" routerLink="/admin/media">
-          <span class="quick-ico q2"><i class="fas fa-cloud-arrow-up"></i></span>
+          <span class="quick-ico q2" aria-hidden="true"><i class="fas fa-cloud-arrow-up"></i></span>
           <strong>Upload media</strong><small>Images used by your posts</small>
         </a>
         <a class="quick-card" [href]="idpUrl + '/users'" target="_blank" rel="noopener" *ngIf="isAdmin()">
-          <span class="quick-ico q3"><i class="fas fa-user-plus"></i></span>
+          <span class="quick-ico q3" aria-hidden="true"><i class="fas fa-user-plus"></i></span>
           <strong>Users &amp; roles</strong><small>Managed at the identity provider</small>
         </a>
         <a class="quick-card" [href]="idpUrl + '/security'" target="_blank" rel="noopener">
-          <span class="quick-ico q4"><i class="fas fa-key"></i></span>
+          <span class="quick-ico q4" aria-hidden="true"><i class="fas fa-key"></i></span>
           <strong>Security &amp; 2FA</strong><small>Authenticator &amp; backup codes</small>
         </a>
       </div>

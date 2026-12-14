@@ -20,3 +20,14 @@
   .grid-2 { grid-template-columns: 1fr; }
   .admin-content { padding: 1.15rem; }
 }
+
+/* Phones: a smaller title, and header actions that span the row instead of hanging off its end. */
+@media (max-width: 576px) {
+  .page-title { font-size: 1.3rem; }
+  .page-head { align-items: stretch; margin-bottom: 1.2rem; }
+  .page-head > .btn-primary, .head-actions { width: 100%; }
+  .head-actions > * { flex: 1; }
+  .admin-topbar { padding: 0 0.85rem; }
+  .admin-dialog-scrim { align-items: flex-end; padding: 0; }
+  .admin-dialog { max-width: none; border-radius: var(--radius-lg) var(--radius-lg) 0 0; max-height: 92vh; }
+}

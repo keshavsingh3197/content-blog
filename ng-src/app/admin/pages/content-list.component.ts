@@ -20,7 +20,7 @@ import { ContentListItem } from '../admin.models';
       <div><h1 class="page-title">Content</h1>
         <p class="page-sub">Create and manage the topics your blog renders.</p></div>
       <a class="btn-primary" routerLink="/admin/content/new" *ngIf="canWrite()">
-        <i class="fas fa-plus"></i> New topic
+        <i class="fas fa-plus" aria-hidden="true"></i> New topic
       </a>
     </section>
 
@@ -38,7 +38,7 @@ import { ContentListItem } from '../admin.models';
         <ng-template let-c>
           <tr @rowIn>
             <td><strong>{{ c.title }}</strong><small class="muted d-block">/{{ c.slug }}</small></td>
-            <td><span class="pill folder"><i class="fas fa-folder"></i> {{ c.folder || '—' }}</span></td>
+            <td><span class="pill folder"><i class="fas fa-folder" aria-hidden="true"></i> {{ c.folder || '—' }}</span></td>
             <td><span class="tag" *ngFor="let t of c.tags">#{{ t }}</span></td>
             <td>
               <span class="badge" [class.on]="c.published" [class.off]="!c.published">
@@ -47,14 +47,16 @@ import { ContentListItem } from '../admin.models';
             </td>
             <td class="muted">{{ c.updatedAt | date:'MMM d, y' }}</td>
             <td class="row-actions">
-              <a class="icon-btn" [routerLink]="['/admin/content', c.id]" title="Edit" *ngIf="canWrite()">
-                <i class="fas fa-pen"></i></a>
-              <button class="icon-btn danger" (click)="remove(c)" title="Delete" *ngIf="canWrite()">
-                <i class="fas fa-trash"></i></button>
+              <a class="icon-btn" [routerLink]="['/admin/content', c.id]" title="Edit" *ngIf="canWrite()"
+                 [attr.aria-label]="'Edit ' + c.title">
+                <i class="fas fa-pen" aria-hidden="true"></i></a>
+              <button type="button" class="icon-btn danger" (click)="remove(c)" title="Delete" *ngIf="canWrite()"
+                      [attr.aria-label]="'Delete ' + c.title">
+                <i class="fas fa-trash" aria-hidden="true"></i></button>
             </td>
           </tr>
         </ng-template>
-        <div table-empty><i class="fas fa-file-circle-plus"></i> No topics found.</div>
+        <div table-empty><i class="fas fa-file-circle-plus" aria-hidden="true"></i> No topics found.</div>
       </brand-data-table>
     </div>
   `,

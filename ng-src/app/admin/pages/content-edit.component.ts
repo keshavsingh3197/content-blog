@@ -17,43 +17,44 @@ import { ToastService } from '../services/toast.service';
   template: `
     <section class="page-head">
       <div>
-        <a class="crumb" routerLink="/admin/content"><i class="fas fa-chevron-left"></i> Content</a>
+        <a class="crumb" routerLink="/admin/content"><i class="fas fa-chevron-left" aria-hidden="true"></i> Content</a>
         <h1 class="page-title">{{ id ? 'Edit topic' : 'New topic' }}</h1>
       </div>
       <div class="head-actions">
-        <button class="btn-ghost" routerLink="/admin/content">Cancel</button>
-        <button class="btn-primary" (click)="save()" [disabled]="busy()">
-          <i class="fas fa-spinner fa-spin" *ngIf="busy()"></i>
-          <i class="fas fa-floppy-disk" *ngIf="!busy()"></i> Save
+        <!-- Navigation, so a link (middle-click / open in new tab work), styled as a button. -->
+        <a class="btn-ghost" routerLink="/admin/content">Cancel</a>
+        <button type="button" class="btn-primary" (click)="save()" [disabled]="busy()" [attr.aria-busy]="busy()">
+          <i class="fas fa-spinner fa-spin" *ngIf="busy()" aria-hidden="true"></i>
+          <i class="fas fa-floppy-disk" *ngIf="!busy()" aria-hidden="true"></i> Save
         </button>
       </div>
     </section>
 
     <div class="edit-grid">
       <div class="panel">
-        <div class="panel-head"><i class="fas fa-pen-nib"></i> Details</div>
+        <h2 class="panel-head"><i class="fas fa-pen-nib" aria-hidden="true"></i> Details</h2>
         <div class="panel-body">
           <label class="field"><span>Title</span>
-            <div class="field-input"><i class="fas fa-heading"></i>
+            <div class="field-input"><i class="fas fa-heading" aria-hidden="true"></i>
               <input name="t" [(ngModel)]="title" (ngModelChange)="onTitle()" placeholder="A great topic"></div>
           </label>
           <div class="grid-2">
             <label class="field"><span>Slug</span>
-              <div class="field-input"><i class="fas fa-link"></i>
+              <div class="field-input"><i class="fas fa-link" aria-hidden="true"></i>
                 <input name="s" [(ngModel)]="slug" placeholder="a-great-topic"></div>
             </label>
             <label class="field"><span>Folder</span>
-              <div class="field-input"><i class="fas fa-folder"></i>
+              <div class="field-input"><i class="fas fa-folder" aria-hidden="true"></i>
                 <input name="f" [(ngModel)]="folder" placeholder="CSharp"></div>
             </label>
           </div>
           <div class="grid-2">
             <label class="field"><span>Tags (comma separated)</span>
-              <div class="field-input"><i class="fas fa-tags"></i>
+              <div class="field-input"><i class="fas fa-tags" aria-hidden="true"></i>
                 <input name="tg" [(ngModel)]="tags" placeholder="csharp, oop"></div>
             </label>
             <label class="field"><span>Order</span>
-              <div class="field-input"><i class="fas fa-sort"></i>
+              <div class="field-input"><i class="fas fa-sort" aria-hidden="true"></i>
                 <input type="number" name="o" [(ngModel)]="order"></div>
             </label>
           </div>
@@ -72,15 +73,16 @@ import { ToastService } from '../services/toast.service';
 
       <div class="panel editor-panel">
         <div class="panel-head">
-          <i class="fas fa-code"></i> Markdown
-          <div class="seg">
-            <button [class.on]="view === 'write'" (click)="view = 'write'">Write</button>
-            <button [class.on]="view === 'preview'" (click)="view = 'preview'">Preview</button>
-            <button [class.on]="view === 'split'" (click)="view = 'split'" class="hide-sm">Split</button>
+          <i class="fas fa-code" aria-hidden="true"></i> <span id="md-panel-title">Markdown</span>
+          <div class="seg" role="group" aria-label="Editor view">
+            <button type="button" [class.on]="view === 'write'" [attr.aria-pressed]="view === 'write'" (click)="view = 'write'">Write</button>
+            <button type="button" [class.on]="view === 'preview'" [attr.aria-pressed]="view === 'preview'" (click)="view = 'preview'">Preview</button>
+            <button type="button" [class.on]="view === 'split'" [attr.aria-pressed]="view === 'split'" (click)="view = 'split'" class="hide-sm">Split</button>
           </div>
         </div>
         <div class="editor-body" [ngClass]="view">
-          <textarea *ngIf="view !== 'preview'" class="md-input" name="b" [(ngModel)]="body"
+          <textarea *ngIf="view !== 'preview'" class="md-input" name="b" [(ngModel)]="body" aria-labelledby="md-panel-title"
+                    spellcheck="true"
                     placeholder="# Heading&#10;&#10;Write your content in **Markdown**…"></textarea>
           <div *ngIf="view !== 'write'" class="md-preview markdown-body">
             <markdown [data]="body || '_Nothing to preview yet._'"></markdown>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
@@ -30,8 +30,8 @@ interface LinkModel {
     <section class="page-head">
       <div><h1 class="page-title">Links</h1>
         <p class="page-sub">Curated links &amp; resources the blog can render.</p></div>
-      <button class="btn-primary" (click)="openCreate()" *ngIf="canWrite()">
-        <i class="fas fa-plus"></i> Add link
+      <button type="button" class="btn-primary" (click)="openCreate()" *ngIf="canWrite()">
+        <i class="fas fa-plus" aria-hidden="true"></i> Add link
       </button>
     </section>
 
@@ -49,10 +49,10 @@ interface LinkModel {
           <tr @rowIn>
             <td>
               <div class="cell-user">
-                <span class="link-ico"><i class="fas" [ngClass]="l.icon || 'fa-link'"></i></span>
+                <span class="link-ico" aria-hidden="true"><i class="fas" [ngClass]="l.icon || 'fa-link'"></i></span>
                 <span>
                   <strong>{{ l.title }}</strong>
-                  <small><a [href]="l.url" target="_blank" rel="noopener" class="muted">{{ l.url }}</a></small>
+                  <small><a [href]="l.url" target="_blank" rel="noopener" class="muted">{{ l.url }}<span class="visually-hidden"> (opens in a new tab)</span></a></small>
                 </span>
               </div>
             </td>
@@ -65,30 +65,36 @@ interface LinkModel {
               </span>
             </td>
             <td class="row-actions" *ngIf="canWrite()">
-              <button class="icon-btn" (click)="openEdit(l)" title="Edit"><i class="fas fa-pen"></i></button>
-              <button class="icon-btn danger" (click)="remove(l)" title="Delete"><i class="fas fa-trash"></i></button>
+              <button type="button" class="icon-btn" (click)="openEdit(l)" title="Edit"
+                      [attr.aria-label]="'Edit ' + l.title"><i class="fas fa-pen" aria-hidden="true"></i></button>
+              <button type="button" class="icon-btn danger" (click)="remove(l)" title="Delete"
+                      [attr.aria-label]="'Delete ' + l.title"><i class="fas fa-trash" aria-hidden="true"></i></button>
             </td>
             <td *ngIf="!canWrite()"></td>
           </tr>
         </ng-template>
-        <div table-empty><i class="fas fa-link-slash"></i> No links yet.</div>
+        <div table-empty><i class="fas fa-link-slash" aria-hidden="true"></i> No links yet.</div>
       </brand-data-table>
     </div>
 
     <div class="admin-dialog-scrim" *ngIf="editing()" (click)="close()">
-      <div class="admin-dialog" (click)="$event.stopPropagation()" @modalIn>
+      <div class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="link-dialog-title"
+           (click)="$event.stopPropagation()" @modalIn>
         <div class="admin-dialog-head">
-          <h3>{{ model.id ? 'Edit link' : 'Add link' }}</h3>
-          <button class="icon-btn" (click)="close()"><i class="fas fa-xmark"></i></button>
+          <h3 id="link-dialog-title">{{ model.id ? 'Edit link' : 'Add link' }}</h3>
+          <button type="button" class="icon-btn" (click)="close()" aria-label="Close dialog" title="Close">
+            <i class="fas fa-xmark" aria-hidden="true"></i></button>
         </div>
         <form class="admin-dialog-body" (ngSubmit)="save()">
-          <label class="field"><span>Title</span>
-            <div class="field-input"><i class="fas fa-heading"></i>
-              <input name="t" [(ngModel)]="model.title" required placeholder="Angular docs"></div>
+          <label class="field"><span>Title<span class="req" aria-hidden="true">*</span></span>
+            <div class="field-input"><i class="fas fa-heading" aria-hidden="true"></i>
+              <input name="t" [(ngModel)]="model.title" required placeholder="Angular docs" #titleInput
+                     autocomplete="off"></div>
           </label>
-          <label class="field"><span>URL</span>
-            <div class="field-input"><i class="fas fa-link"></i>
-              <input name="u" [(ngModel)]="model.url" required placeholder="https://angular.dev"></div>
+          <label class="field"><span>URL<span class="req" aria-hidden="true">*</span></span>
+            <div class="field-input"><i class="fas fa-link" aria-hidden="true"></i>
+              <input name="u" [(ngModel)]="model.url" required placeholder="https://angular.dev"
+                     inputmode="url" autocomplete="url" spellcheck="false"></div>
           </label>
           <div class="grid-2">
             <label class="field"><span>Category</span>
@@ -117,7 +123,7 @@ interface LinkModel {
           <div class="admin-dialog-foot">
             <button type="button" class="btn-ghost" (click)="close()">Cancel</button>
             <button type="submit" class="btn-primary" [disabled]="busy()">
-              <i class="fas fa-spinner fa-spin" *ngIf="busy()"></i> Save
+              <i class="fas fa-spinner fa-spin" *ngIf="busy()" aria-hidden="true"></i> Save
             </button>
           </div>
         </form>
@@ -172,17 +178,38 @@ export class LinksComponent implements OnInit {
       });
   }
 
-  openCreate(): void { this.model = this.blank(); this.editing.set(true); }
+  openCreate(): void { this.model = this.blank(); this.open(); }
 
   openEdit(l: Link): void {
     this.model = {
       id: l.id, title: l.title, url: l.url, category: l.category ?? '',
       description: l.description ?? '', icon: l.icon ?? '', order: l.order, visible: l.visible,
     };
-    this.editing.set(true);
+    this.open();
   }
 
-  close(): void { this.editing.set(false); }
+  private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
+  /** The control that opened the dialog, so focus can go back to it on close. */
+  private opener: HTMLElement | null = null;
+
+  private open(): void {
+    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.editing.set(true);
+    // The dialog renders on the next change-detection pass; move focus into it once it exists.
+    setTimeout(() => this.titleInput()?.nativeElement.focus());
+  }
+
+  close(): void {
+    this.editing.set(false);
+    this.opener?.focus();
+    this.opener = null;
+  }
+
+  /** Escape dismisses the dialog, as the scrim click and the close button do. */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.editing() && !this.busy()) this.close();
+  }
 
   save(): void {
     if (!this.model.title.trim() || !this.model.url.trim()) {
@@ -198,7 +225,7 @@ export class LinksComponent implements OnInit {
       order: Number(this.model.order) || 0,
       visible: this.model.visible,
     };
-    const done = () => { this.busy.set(false); this.editing.set(false); this.load(); };
+    const done = () => { this.busy.set(false); this.close(); this.load(); };
     const fail = (e: any) => { this.busy.set(false); this.toast.fromError(e); };
     const req = this.model.id ? this.api.updateLink(this.model.id, body) : this.api.createLink(body);
     req.pipe(takeUntilDestroyed(this.destroyRef))

@@ -73,6 +73,11 @@
   &:hover { background: var(--accent-soft); color: var(--accent); transform: translateX(2px);
     i { color: var(--accent); } }
 
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Trailing "opens elsewhere" glyph on the identity-provider link. */
+  .admin-nav-external { width: auto; margin-left: auto; font-size: 0.75em; opacity: 0.6; }
+
   &.active {
     background: var(--accent-soft-strong);
     color: var(--accent);
@@ -126,4 +131,5 @@
   padding: 0.6rem; font-weight: 600; font-size: 0.85rem; cursor: pointer;
   transition: var(--transition-fast);
   &:hover { background: var(--accent-danger); border-color: var(--accent-danger); color: #fff; }
+  &:focus-visible { outline: 2px solid var(--accent-danger); outline-offset: 2px; }
 }
