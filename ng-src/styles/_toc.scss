@@ -52,6 +52,12 @@
     border-left-color: var(--border-strong);
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: var(--radius-xs);
+  }
+
   &.toc-active {
     color: var(--accent);
     border-left-color: var(--accent);
@@ -91,6 +97,18 @@
 
   i:first-child { color: var(--accent); }
   &:hover { background: var(--bg-secondary); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+
+/* How long the contents list is, before opening it. */
+.mobile-toc-count {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 
 /*

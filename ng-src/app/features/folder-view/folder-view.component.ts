@@ -2,10 +2,10 @@ import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Subject } from 'rxjs';
-import { takeUntil, switchMap, map } from 'rxjs/operators';
+import { Subject, combineLatest } from 'rxjs';
+import { takeUntil, switchMap, map, startWith } from 'rxjs/operators';
 import { ContentService } from '../../core/services/content.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { LibraryService } from '../../core/services/library.service';
@@ -13,6 +13,7 @@ import { FileNode } from '../../core/models/file-node.model';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/components/breadcrumb/breadcrumb.component';
 import { RevealDirective } from '../../shared/directives/reveal.directive';
 import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { parseDocName } from '../../core/utils/doc-name';
 import { normalizeFolderPath } from '../../core/content-path';
 
@@ -41,18 +42,22 @@ const FOLDER_COLORS: string[] = [
   selector: 'app-folder-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule, FormsModule, BreadcrumbComponent, RevealDirective, LoadingStateComponent],
+  imports: [CommonModule, RouterModule, FormsModule, BreadcrumbComponent, RevealDirective, LoadingStateComponent, LoadErrorComponent],
   template: `
     <div class="container mt-4">
       <app-breadcrumb [items]="breadcrumbs"></app-breadcrumb>
 
-      <app-loading-state *ngIf="loading" variant="cards" [count]="6" />
+      <app-loading-state *ngIf="loading" variant="cards" [count]="6"
+                         [message]="i18n.t('common.state.loading')" />
 
-      <div *ngIf="!loading && !folderNode" class="alert alert-warning">
+      <app-load-error *ngIf="!loading && loadFailed" [message]="i18n.t('blog.library.loadFailed')"
+                      (retry)="retry()" />
+
+      <div *ngIf="!loading && !loadFailed && !folderNode" class="alert alert-warning" role="alert">
         <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{ i18n.t('blog.folder.notFound') }}
       </div>
 
-      <ng-container *ngIf="!loading && folderNode">
+      <ng-container *ngIf="!loading && !loadFailed && folderNode">
         <header class="folder-head">
           <div class="folder-head-main">
             <h1 class="folder-title">
@@ -80,20 +85,20 @@ const FOLDER_COLORS: string[] = [
             <span class="section-count">{{ subFolders.length }}</span>
           </h2>
           <div class="topic-grid">
-            <button
+            <a
               class="topic-card"
               *ngFor="let folder of subFolders; let i = index"
               [appReveal]="i * 45"
-              (click)="openFolder(folder)"
-              [attr.aria-label]="i18n.t('blog.nav.browseFolder', { name: folder.name })"
+              [routerLink]="['/folder']"
+              [queryParams]="{ path: folder.path }"
             >
               <span class="topic-icon-chip" [style.background]="folderColor(i)">
                 <i class="fas fa-folder topic-icon" aria-hidden="true"></i>
               </span>
               <span class="topic-title">{{ folder.name }}</span>
               <span class="topic-count">{{ i18n.t('blog.folder.fileCount', { count: childFileCount(folder) }) }}</span>
-              <span class="topic-arrow"><i class="fas fa-arrow-right" aria-hidden="true"></i></span>
-            </button>
+              <span class="topic-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+            </a>
           </div>
         </section>
 
@@ -110,7 +115,8 @@ const FOLDER_COLORS: string[] = [
               <i class="fas fa-filter" aria-hidden="true"></i>
               <span class="visually-hidden">{{ i18n.t('blog.folder.filter') }}</span>
               <input
-                type="text"
+                type="search"
+                autocomplete="off"
                 [placeholder]="i18n.t('blog.folder.filter')"
                 [(ngModel)]="filter"
                 (ngModelChange)="applyFilter()"
@@ -123,16 +129,28 @@ const FOLDER_COLORS: string[] = [
             </label>
           </div>
 
-          <div class="alert alert-info" *ngIf="!visibleFiles.length">
-            <i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{ i18n.t('blog.folder.noMatches') }}
+          <!-- Announce what the filter left, so a screen-reader user typing into the box hears the
+               list change instead of having to go looking for it. -->
+          <p class="visually-hidden" aria-live="polite" aria-atomic="true">
+            {{ filter ? i18n.t('blog.search.count', { count: visibleFiles.length }) : '' }}
+          </p>
+
+          <div class="empty-state empty-state-compact" *ngIf="!visibleFiles.length">
+            <i class="fas fa-filter-circle-xmark empty-state-icon" aria-hidden="true"></i>
+            <p class="empty-state-text">{{ i18n.t('blog.folder.noMatches') }}</p>
+            <div class="empty-state-actions">
+              <button type="button" class="btn-outline btn-sm" (click)="clearFilter()">
+                <i class="fas fa-times" aria-hidden="true"></i>{{ i18n.t('common.actions.clear') }}
+              </button>
+            </div>
           </div>
 
           <div class="doc-list">
-            <button
+            <a
               class="doc-card"
               *ngFor="let file of visibleFiles; let i = index"
-              (click)="openFile(file)"
-              [attr.aria-label]="i18n.t('blog.folder.read', { name: docTitle(file) })"
+              [routerLink]="['/file']"
+              [queryParams]="{ path: file.path }"
             >
               <!-- A leading number in the filename is the chapter order — surface it as a badge
                    so a numbered series reads as a sequence rather than a list of filenames. -->
@@ -146,13 +164,23 @@ const FOLDER_COLORS: string[] = [
               </span>
               <i class="fas fa-bookmark doc-saved" *ngIf="library.isBookmarked(file.path)"
                  [title]="i18n.t('blog.bookmarks.saved')" aria-hidden="true"></i>
+              <span class="visually-hidden" *ngIf="library.isBookmarked(file.path)">
+                ({{ i18n.t('blog.bookmarks.saved') }})
+              </span>
               <i class="fas fa-arrow-right doc-go" aria-hidden="true"></i>
-            </button>
+            </a>
           </div>
         </section>
 
-        <div *ngIf="subFolders.length === 0 && files.length === 0" class="alert alert-info">
-          <i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{ i18n.t('blog.folder.empty') }}
+        <div *ngIf="subFolders.length === 0 && files.length === 0" class="empty-state">
+          <i class="fas fa-folder-open empty-state-icon" aria-hidden="true"></i>
+          <p class="empty-state-text">{{ i18n.t('blog.folder.empty') }}</p>
+          <div class="empty-state-actions" *ngIf="parentPath !== null">
+            <a class="btn-outline btn-sm" [routerLink]="['/folder']"
+               [queryParams]="parentPath ? { path: parentPath } : {}">
+              <i class="fas fa-turn-up" aria-hidden="true"></i>{{ i18n.t('blog.folder.parent') }}
+            </a>
+          </div>
         </div>
       </ng-container>
     </div>
@@ -163,7 +191,6 @@ export class FolderViewComponent implements OnInit, OnDestroy {
   protected readonly library = inject(LibraryService);
 
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly contentService = inject(ContentService);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -176,19 +203,23 @@ export class FolderViewComponent implements OnInit, OnDestroy {
   filter = '';
   totalFiles = 0;
   loading = true;
+  /** structure.json could not be fetched; the retry button re-runs the lookup for the same path. */
+  loadFailed = false;
 
   /** Path of the containing folder, `''` for the root listing, or null when there is no parent. */
   parentPath: string | null = null;
 
   private destroy$ = new Subject<void>();
+  private readonly retry$ = new Subject<void>();
 
   ngOnInit(): void {
-    this.route.queryParams.pipe(
+    combineLatest([this.route.queryParams, this.retry$.pipe(startWith(undefined))]).pipe(
       takeUntil(this.destroy$),
-      switchMap(params => {
+      switchMap(([params]) => {
         // Same trust boundary as the document route: only paths shaped like a node of the content
         // tree get as far as the lookup, so nothing arbitrary reaches the breadcrumbs.
         this.loading = true;
+        this.loadFailed = false;
         this.cdr.markForCheck();
         const path = normalizeFolderPath(params['path']) ?? '';
         this.buildBreadcrumbs(path);
@@ -197,6 +228,7 @@ export class FolderViewComponent implements OnInit, OnDestroy {
         );
       })
     ).subscribe(({ path, nodes }) => {
+      this.loadFailed = this.contentService.structureFailed();
       this.folderNode = path ? this.contentService.findNodeByPath(path, nodes) : null;
       if (!this.folderNode && !path) {
         // Show root
@@ -227,6 +259,10 @@ export class FolderViewComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
+  retry(): void {
+    this.retry$.next();
+  }
+
   clearFilter(): void {
     this.filter = '';
     this.applyFilter();
@@ -251,14 +287,6 @@ export class FolderViewComponent implements OnInit, OnDestroy {
    */
   docTitle(node: FileNode): string {
     return node.title || parseDocName(node.name).title;
-  }
-
-  openFolder(node: FileNode): void {
-    void this.router.navigate(['/folder'], { queryParams: { path: node.path } });
-  }
-
-  openFile(node: FileNode): void {
-    void this.router.navigate(['/file'], { queryParams: { path: node.path } });
   }
 
   private buildBreadcrumbs(path: string): void {

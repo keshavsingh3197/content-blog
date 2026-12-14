@@ -1,5 +1,6 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, inject
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, ViewChild,
+  inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -43,6 +44,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
       <div class="navbar-inner">
         <!-- Left: brand + drawer toggle -->
         <button
+          #burger
           class="nav-icon-btn navbar-burger"
           type="button"
           (click)="toggleDrawer($event)"
@@ -67,6 +69,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
               [class.topic-strip-open]="openDropdown === node.name"
               (click)="toggleDropdown($event, node.name)"
               [attr.aria-expanded]="openDropdown === node.name"
+              [attr.aria-controls]="openDropdown === node.name ? 'topic-menu' : null"
             >
               <i class="fas fa-folder" aria-hidden="true"></i>{{ node.name }}
               <i class="fas fa-chevron-down topic-strip-caret" aria-hidden="true"></i>
@@ -83,6 +86,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
           </button>
 
           <a class="nav-icon-btn nav-bookmarks" [routerLink]="['/bookmarks']"
+             routerLinkActive="nav-icon-active" ariaCurrentWhenActive="page"
              [title]="i18n.t('blog.bookmarks.title')"
              [attr.aria-label]="i18n.t('blog.bookmarks.title')">
             <i class="fas fa-bookmark" aria-hidden="true"></i>
@@ -90,6 +94,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
           </a>
 
           <a class="nav-icon-btn nav-tags" [routerLink]="['/tags']"
+             routerLinkActive="nav-icon-active" ariaCurrentWhenActive="page"
              [title]="i18n.t('blog.tags.title')"
              [attr.aria-label]="i18n.t('blog.tags.title')">
             <i class="fas fa-tags" aria-hidden="true"></i>
@@ -128,6 +133,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
                   type="button"
                   class="theme-menu-item"
                   [class.theme-menu-active]="theme.preference() === option.value"
+                  [attr.aria-pressed]="theme.preference() === option.value"
                   (click)="chooseTheme(option.value)"
                 >
                   <i class="fas" [ngClass]="option.icon" aria-hidden="true"></i>
@@ -154,6 +160,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
     -->
     <ul
       class="topic-menu"
+      id="topic-menu"
       *ngIf="openMenuNode as node"
       [style.top.px]="dropdownTop"
       [style.left.px]="dropdownLeft"
@@ -161,14 +168,18 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
       role="list"
     >
       <li>
-        <a class="topic-menu-item topic-menu-all" href="#" (click)="navigateToFolder($event, node)">
+        <!-- Real router links (not href="#" plus a click handler), so a topic can be opened in a
+             new tab and the browser shows where it goes. -->
+        <a class="topic-menu-item topic-menu-all" [routerLink]="['/folder']"
+           [queryParams]="{ path: node.path }" (click)="closeMenus()">
           <i class="fas fa-folder-open" aria-hidden="true"></i>
           {{ i18n.t('blog.nav.browseFolder', { name: node.name }) }}
         </a>
       </li>
       <li><hr class="topic-menu-divider"></li>
       <li *ngFor="let child of node.children">
-        <a class="topic-menu-item" href="#" (click)="navigateToFile($event, child)">
+        <a class="topic-menu-item" [routerLink]="[childRoute(child)]"
+           [queryParams]="{ path: child.path }" (click)="closeMenus()">
           <i class="fas" [ngClass]="child.isDirectory ? 'fa-folder' : 'fa-file-lines'" aria-hidden="true"></i>
           <span class="topic-menu-label">{{ childLabel(child) }}</span>
         </a>
@@ -176,30 +187,38 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
     </ul>
 
     <!-- Small-screen drawer -->
-    <div class="nav-drawer-backdrop" *ngIf="drawerOpen" (click)="closeDrawer()" role="presentation"></div>
+    <div class="nav-drawer-backdrop" *ngIf="drawerOpen" (click)="closeDrawer(true)" role="presentation"></div>
+    <!-- inert while closed: the drawer is only translated off-screen, and aria-hidden alone left
+         every link in it reachable with Tab, focused somewhere the reader could not see. -->
     <aside
       class="nav-drawer"
       id="nav-drawer"
       [class.nav-drawer-open]="drawerOpen"
       [attr.aria-hidden]="!drawerOpen"
+      [attr.inert]="drawerOpen ? null : ''"
+      [attr.aria-label]="i18n.t('blog.nav.topics')"
       (click)="$event.stopPropagation()"
     >
       <div class="nav-drawer-head">
         <span class="nav-drawer-title">{{ i18n.t('blog.nav.topics') }}</span>
-        <button type="button" class="nav-icon-btn" (click)="closeDrawer()"
+        <button #drawerClose type="button" class="nav-icon-btn" (click)="closeDrawer(true)"
                 [attr.aria-label]="i18n.t('common.actions.close')">
           <i class="fas fa-times" aria-hidden="true"></i>
         </button>
       </div>
 
       <nav class="nav-drawer-body">
-        <a class="drawer-link" [routerLink]="['/']" (click)="closeDrawer()">
+        <a class="drawer-link" [routerLink]="['/']" (click)="closeDrawer()"
+           routerLinkActive="drawer-link-active" [routerLinkActiveOptions]="{ exact: true }"
+           ariaCurrentWhenActive="page">
           <i class="fas fa-house" aria-hidden="true"></i>{{ i18n.t('blog.nav.home') }}
         </a>
-        <a class="drawer-link" [routerLink]="['/tags']" (click)="closeDrawer()">
+        <a class="drawer-link" [routerLink]="['/tags']" (click)="closeDrawer()"
+           routerLinkActive="drawer-link-active" ariaCurrentWhenActive="page">
           <i class="fas fa-tags" aria-hidden="true"></i>{{ i18n.t('blog.tags.title') }}
         </a>
-        <a class="drawer-link" [routerLink]="['/bookmarks']" (click)="closeDrawer()">
+        <a class="drawer-link" [routerLink]="['/bookmarks']" (click)="closeDrawer()"
+           routerLinkActive="drawer-link-active" ariaCurrentWhenActive="page">
           <i class="fas fa-bookmark" aria-hidden="true"></i>{{ i18n.t('blog.bookmarks.title') }}
           <span class="nav-badge" *ngIf="library.bookmarkCount()">{{ library.bookmarkCount() }}</span>
         </a>
@@ -211,11 +230,13 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
             <i class="fas fa-folder" aria-hidden="true"></i>{{ node.name }}
             <span class="drawer-count">{{ fileCount(node) }}</span>
           </summary>
-          <a class="drawer-sublink drawer-sublink-all" href="#" (click)="navigateToFolder($event, node)">
+          <a class="drawer-sublink drawer-sublink-all" [routerLink]="['/folder']"
+             [queryParams]="{ path: node.path }" (click)="closeDrawer()">
             {{ i18n.t('blog.nav.browseFolder', { name: node.name }) }}
           </a>
           <a class="drawer-sublink" *ngFor="let child of node.children"
-             href="#" (click)="navigateToFile($event, child)">
+             [routerLink]="[childRoute(child)]" [queryParams]="{ path: child.path }"
+             (click)="closeDrawer()">
             <i class="fas" [ngClass]="child.isDirectory ? 'fa-folder' : 'fa-file-lines'" aria-hidden="true"></i>
             {{ childLabel(child) }}
           </a>
@@ -242,6 +263,9 @@ export class NavbarComponent implements OnInit {
   openDropdown: string | null = null;
   themeMenuOpen = false;
   drawerOpen = false;
+
+  @ViewChild('burger') private burger?: ElementRef<HTMLButtonElement>;
+  @ViewChild('drawerClose') private drawerClose?: ElementRef<HTMLButtonElement>;
 
   /** Viewport coordinates of the open topic menu; see the `position: fixed` note in `_navbar.scss`. */
   dropdownTop: number | null = null;
@@ -283,6 +307,11 @@ export class NavbarComponent implements OnInit {
     return THEME_OPTIONS.find(o => o.value === this.theme.preference())?.icon ?? 'fa-circle-half-stroke';
   }
 
+  /** A folder inside a topic opens the folder listing; a document opens the reader. */
+  childRoute(node: FileNode): string {
+    return node.isDirectory ? '/folder' : '/file';
+  }
+
   childLabel(node: FileNode): string {
     return node.title || node.name;
   }
@@ -313,13 +342,19 @@ export class NavbarComponent implements OnInit {
     this.drawerOpen = !this.drawerOpen;
     document.body.classList.toggle('drawer-open', this.drawerOpen);
     this.cdr.markForCheck();
+    // Move focus into the drawer once it is no longer inert, so the keyboard user starts inside
+    // the panel they just opened rather than behind it.
+    if (this.drawerOpen) setTimeout(() => this.drawerClose?.nativeElement.focus());
   }
 
-  closeDrawer(): void {
+  /** `restoreFocus` hands focus back to the menu button when the drawer is dismissed in place
+      (close button, Escape); a link that navigates away needs no such return. */
+  closeDrawer(restoreFocus = false): void {
     if (!this.drawerOpen) return;
     this.drawerOpen = false;
     document.body.classList.remove('drawer-open');
     this.cdr.markForCheck();
+    if (restoreFocus) this.burger?.nativeElement.focus();
   }
 
   toggleDropdown(e: Event, name: string): void {
@@ -346,19 +381,6 @@ export class NavbarComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
-  navigateToFolder(e: Event, node: FileNode): void {
-    e.preventDefault();
-    this.closeMenus();
-    void this.router.navigate(['/folder'], { queryParams: { path: node.path } });
-  }
-
-  navigateToFile(e: Event, node: FileNode): void {
-    e.preventDefault();
-    this.closeMenus();
-    const route = node.isDirectory ? '/folder' : '/file';
-    void this.router.navigate([route], { queryParams: { path: node.path } });
-  }
-
   @HostListener('document:click')
   @HostListener('window:resize')
   closeMenus(): void {
@@ -377,7 +399,7 @@ export class NavbarComponent implements OnInit {
       this.closeMenus();
       return;
     }
-    this.closeDrawer();
+    this.closeDrawer(true);
   }
 }
 

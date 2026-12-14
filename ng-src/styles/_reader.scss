@@ -155,6 +155,11 @@
   h2:focus-within .heading-anchor,
   h3:focus-within .heading-anchor,
   .heading-anchor:focus-visible { opacity: 1; }
+
+  /* A touch screen has no hover, so the anchor used to be unreachable there. Show it faintly. */
+  @media (hover: none) {
+    .heading-anchor { opacity: 0.45; }
+  }
 }
 
 /* ── Prev / next pager ────────────────────────────────── */

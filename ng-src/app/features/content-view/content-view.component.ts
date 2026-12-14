@@ -4,8 +4,8 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { EMPTY, Subject } from 'rxjs';
-import { takeUntil, switchMap } from 'rxjs/operators';
+import { EMPTY, Subject, combineLatest } from 'rxjs';
+import { takeUntil, switchMap, catchError, startWith } from 'rxjs/operators';
 import { MarkdownModule, MermaidAPI } from 'ngx-markdown';
 import { ContentService } from '../../core/services/content.service';
 import { PageStatsService } from '../../core/services/page-stats.service';
@@ -21,6 +21,7 @@ import { parseDocName } from '../../core/utils/doc-name';
 import { normalizeContentPath } from '../../core/content-path';
 import { RevealDirective } from '../../shared/directives/reveal.directive';
 import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 export interface TocItem {
   level: number;
@@ -38,13 +39,19 @@ interface TagChip {
   selector: 'app-content-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule, BreadcrumbComponent, MarkdownModule, CommentsComponent, RevealDirective, LoadingStateComponent],
+  imports: [CommonModule, RouterModule, BreadcrumbComponent, MarkdownModule, CommentsComponent, RevealDirective, LoadingStateComponent, LoadErrorComponent],
   template: `
     <div class="container container-reader mt-4">
       <app-breadcrumb [items]="breadcrumbs"></app-breadcrumb>
 
+      <!-- One polite live region for the transient confirmations on this page (code copied, link
+           copied, saved to the reading list) — the buttons change their own text, but a screen
+           reader only hears that if the change is announced. -->
+      <p class="visually-hidden" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
+
       <!-- Skeleton loader -->
-      <div class="content-skeleton" *ngIf="loading">
+      <div class="content-skeleton" *ngIf="loading" role="status" aria-busy="true"
+           [attr.aria-label]="i18n.t('common.state.loading')">
         <div class="skeleton-header"></div>
         <div class="skeleton-line w-75"></div>
         <div class="skeleton-line w-100"></div>
@@ -54,8 +61,17 @@ interface TagChip {
         <div class="skeleton-line w-80"></div>
       </div>
 
-      <div class="alert alert-danger" *ngIf="error">
-        <i class="fas fa-exclamation-circle me-2"></i>{{ error }}
+      <!-- A failed fetch is usually transient (offline, a cold CDN edge), so offer the retry
+           right here; a malformed path cannot succeed on retry and gets the way home instead. -->
+      <app-load-error *ngIf="error && currentPath" [message]="error" (retry)="retry()" />
+      <div class="empty-state" *ngIf="error && !currentPath" role="alert">
+        <i class="fas fa-triangle-exclamation empty-state-icon" aria-hidden="true"></i>
+        <p class="empty-state-text">{{ error }}</p>
+        <div class="empty-state-actions">
+          <a class="btn-solid" [routerLink]="['/']">
+            <i class="fas fa-house" aria-hidden="true"></i>{{ i18n.t('blog.notFound.home') }}
+          </a>
+        </div>
       </div>
 
       <div class="content-layout" *ngIf="!loading && !error">
@@ -65,14 +81,15 @@ interface TagChip {
         -->
         <aside class="section-rail" *ngIf="siblings.length > 1">
           <div class="rail-panel">
-            <div class="rail-title">
-              <i class="fas fa-folder-open me-2"></i>{{ folderName }}
+            <div class="rail-title" id="rail-title">
+              <i class="fas fa-folder-open me-2" aria-hidden="true"></i>{{ folderName }}
             </div>
-            <nav class="rail-nav">
+            <nav class="rail-nav" aria-labelledby="rail-title">
               <a
                 *ngFor="let doc of siblings"
                 class="rail-link"
                 [class.rail-active]="doc.path === currentPath"
+                [attr.aria-current]="doc.path === currentPath ? 'page' : null"
                 [routerLink]="['/file']"
                 [queryParams]="{ path: doc.path }"
               >{{ docLabel(doc) }}</a>
@@ -82,13 +99,19 @@ interface TagChip {
 
         <!-- Mobile TOC (collapsible, shown only on small screens) -->
         <div class="mobile-toc" *ngIf="toc.length > 1">
-          <button class="mobile-toc-toggle" (click)="tocOpen = !tocOpen" [attr.aria-expanded]="tocOpen">
-            <i class="fas fa-list me-2"></i>{{ i18n.t('blog.content.contents') }}
-            <i class="fas ms-auto" [class.fa-chevron-down]="!tocOpen" [class.fa-chevron-up]="tocOpen"></i>
+          <button type="button" class="mobile-toc-toggle" (click)="tocOpen = !tocOpen"
+                  [attr.aria-expanded]="tocOpen" aria-controls="mobile-toc-nav">
+            <i class="fas fa-list me-2" aria-hidden="true"></i>{{ i18n.t('blog.content.contents') }}
+            <span class="mobile-toc-count">{{ toc.length }}</span>
+            <i class="fas ms-auto" [class.fa-chevron-down]="!tocOpen" [class.fa-chevron-up]="tocOpen" aria-hidden="true"></i>
           </button>
           <!-- The single inner wrapper is required by the 0fr->1fr grid animation in _toc.scss:
-               the collapsing row has to be one child, not one per link. -->
-          <nav class="mobile-toc-nav" [class.open]="tocOpen">
+               the collapsing row has to be one child, not one per link. While collapsed the list
+               is only clipped, so it is made inert too — otherwise Tab walks through every one of
+               its invisible links before reaching the article. -->
+          <nav class="mobile-toc-nav" id="mobile-toc-nav" [class.open]="tocOpen"
+               [attr.inert]="tocOpen ? null : ''"
+               [attr.aria-label]="i18n.t('blog.content.contents')">
             <div class="mobile-toc-inner">
               <a
                 *ngFor="let item of toc"
@@ -105,8 +128,8 @@ interface TagChip {
         <!-- TOC sidebar (desktop) -->
         <aside class="toc-sidebar" *ngIf="toc.length > 1">
           <div class="toc-panel">
-            <div class="toc-title"><i class="fas fa-list me-2"></i>{{ i18n.t('blog.content.contents') }}</div>
-            <nav class="toc-nav">
+            <div class="toc-title" id="toc-title"><i class="fas fa-list me-2" aria-hidden="true"></i>{{ i18n.t('blog.content.contents') }}</div>
+            <nav class="toc-nav" aria-labelledby="toc-title">
               <a
                 *ngFor="let item of toc"
                 [href]="'#' + item.id"
@@ -115,6 +138,7 @@ interface TagChip {
                 [class.toc-h2]="item.level === 2"
                 [class.toc-h3]="item.level === 3"
                 [class.toc-active]="activeTocId === item.id"
+                [attr.aria-current]="activeTocId === item.id ? 'location' : null"
                 (click)="scrollToHeading($event, item.id)"
               >{{ item.text }}</a>
             </nav>
@@ -173,22 +197,26 @@ interface TagChip {
 
                 <!-- Typography. A popover rather than a settings page: it is adjusted while
                      reading, and the effect has to be visible as it changes. -->
-                <div class="reader-settings">
+                <div class="reader-settings" (keydown.escape)="closeReaderPanel(true)">
                   <button class="meta-action" type="button" (click)="toggleReaderPanel($event)"
+                          #readerToggle
+                          [attr.aria-controls]="readerPanelOpen ? 'reader-panel' : null"
                           [attr.aria-expanded]="readerPanelOpen"
                           [title]="i18n.t('blog.content.readerSettings')">
                     <i class="fas fa-text-height" aria-hidden="true"></i>
                     <span class="meta-action-label">{{ i18n.t('blog.content.readerSettings') }}</span>
                   </button>
 
-                  <div class="reader-panel" *ngIf="readerPanelOpen" (click)="$event.stopPropagation()">
+                  <div class="reader-panel" id="reader-panel" *ngIf="readerPanelOpen"
+                       role="group" [attr.aria-label]="i18n.t('blog.content.readerSettings')"
+                       (click)="$event.stopPropagation()">
                     <div class="reader-row">
                       <span class="reader-row-label">{{ i18n.t('blog.content.textSize') }}</span>
                       <div class="reader-stepper">
                         <button type="button" (click)="prefs.stepText(-1)"
                                 [disabled]="prefs.textScale() === minTextScale"
                                 [attr.aria-label]="i18n.t('blog.content.textSmaller')"><i class="fas fa-minus" aria-hidden="true"></i></button>
-                        <span class="reader-value">{{ textScalePercent }}%</span>
+                        <span class="reader-value" aria-live="polite">{{ textScalePercent }}%</span>
                         <button type="button" (click)="prefs.stepText(1)"
                                 [disabled]="prefs.textScale() === maxTextScale"
                                 [attr.aria-label]="i18n.t('blog.content.textLarger')"><i class="fas fa-plus" aria-hidden="true"></i></button>
@@ -203,7 +231,7 @@ interface TagChip {
                                 [attr.aria-label]="i18n.t('blog.content.widthNarrow')">
                           <i class="fas fa-compress" aria-hidden="true"></i>
                         </button>
-                        <span class="reader-value">{{ prefs.measure() }}ch</span>
+                        <span class="reader-value" aria-live="polite">{{ prefs.measure() }}ch</span>
                         <button type="button" (click)="prefs.stepMeasure(1)"
                                 [disabled]="prefs.measure() === maxMeasure"
                                 [attr.aria-label]="i18n.t('blog.content.widthWide')">
@@ -229,8 +257,8 @@ interface TagChip {
             </div>
 
             <!-- Tags. Authored in the document's front matter; folder-derived when it has none. -->
-            <div class="content-tags" *ngIf="tags.length">
-              <i class="fas fa-tags content-tags-icon" [title]="i18n.t('blog.tags.title')"></i>
+            <div class="content-tags" *ngIf="tags.length" role="group" [attr.aria-label]="i18n.t('blog.tags.title')">
+              <i class="fas fa-tags content-tags-icon" aria-hidden="true"></i>
               <a
                 *ngFor="let tag of tags"
                 class="tag-chip"
@@ -358,6 +386,11 @@ export class ContentViewComponent implements OnInit, OnDestroy {
   /** True for two seconds after a successful share, so the button can confirm itself. */
   linkCopied = false;
   readerPanelOpen = false;
+  /** Text for the page's polite live region; cleared after each message so a repeat is re-read. */
+  announcement = '';
+  private announceTimer?: ReturnType<typeof setTimeout>;
+
+  @ViewChild('readerToggle') readerToggle?: ElementRef<HTMLButtonElement>;
 
   readonly minTextScale = TEXT_SCALES[0];
   readonly maxTextScale = TEXT_SCALES[TEXT_SCALES.length - 1];
@@ -409,6 +442,10 @@ export class ContentViewComponent implements OnInit, OnDestroy {
   });
 
   private destroy$ = new Subject<void>();
+  /** Fires from the error state's retry button; re-runs the load for the current route. */
+  private readonly retry$ = new Subject<void>();
+  /** Set by retry() so the re-run load does not record a second page view. */
+  private retrying = false;
   private scrollHandler = () => {
     this.updateActiveToc();
     this.cdr.markForCheck();
@@ -438,9 +475,9 @@ export class ContentViewComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       });
 
-    this.route.queryParams.pipe(
+    combineLatest([this.route.queryParams, this.retry$.pipe(startWith(undefined))]).pipe(
       takeUntil(this.destroy$),
-      switchMap(params => {
+      switchMap(([params]) => {
         // `path` comes from the query string, so it is a trust boundary: without this check a
         // crafted link (`?path=https://evil.example/pwn.md`) would have the blog fetch and render
         // someone else's markdown inside its own chrome. Same predicate as the API's ContentPath.
@@ -454,7 +491,9 @@ export class ContentViewComponent implements OnInit, OnDestroy {
         }
         this.loading = true;
         this.resetDocumentState();
-        this.trackView(path);
+        // A retry is the same visit, not a second page view.
+        if (!this.retrying) this.trackView(path);
+        this.retrying = false;
         this.currentPath = path;
         this.buildBreadcrumbs(path);
         this.fileName = path.split('/').pop() || path;
@@ -464,7 +503,16 @@ export class ContentViewComponent implements OnInit, OnDestroy {
         this.library.recordRead(path, this.displayTitle());
         window.scrollTo({ top: 0, behavior: 'instant' });
         this.cdr.markForCheck();
-        return this.contentService.getFile(path);
+        // Caught per request: an error reaching the outer subscribe would complete the whole
+        // route subscription, and every later navigation to another document would do nothing.
+        return this.contentService.getFile(path).pipe(
+          catchError(() => {
+            this.error = this.i18n.t('blog.content.loadFailed');
+            this.loading = false;
+            this.cdr.markForCheck();
+            return EMPTY;
+          })
+        );
       })
     ).subscribe({
       next: (text) => {
@@ -505,6 +553,24 @@ export class ContentViewComponent implements OnInit, OnDestroy {
     });
   }
 
+
+  /** Re-fetch the current document after a failed load. getFile() drops a failed request from its
+      cache, so this is a real second attempt rather than a replay of the error. */
+  retry(): void {
+    this.retrying = true;
+    this.retry$.next();
+  }
+
+  /** Put `message` in the live region, then clear it so the same message can be announced again. */
+  private announce(message: string): void {
+    clearTimeout(this.announceTimer);
+    this.announcement = message;
+    this.cdr.markForCheck();
+    this.announceTimer = setTimeout(() => {
+      this.announcement = '';
+      this.cdr.markForCheck();
+    }, 3000);
+  }
 
   /** Clear everything that belongs to the previously rendered document. */
   private resetDocumentState(): void {
@@ -548,6 +614,9 @@ export class ContentViewComponent implements OnInit, OnDestroy {
   toggleBookmark(): void {
     if (!this.currentPath) return;
     this.library.toggleBookmark(this.currentPath, this.displayTitle());
+    this.announce(this.library.isBookmarked(this.currentPath)
+      ? this.i18n.t('blog.bookmarks.saved')
+      : this.i18n.t('blog.bookmarks.removed'));
     this.cdr.markForCheck();
   }
 
@@ -572,6 +641,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
     if (!window.isSecureContext || !navigator.clipboard) return;
     navigator.clipboard.writeText(url).then(() => {
       this.linkCopied = true;
+      this.announce(this.i18n.t('blog.content.linkCopied'));
       this.cdr.markForCheck();
       setTimeout(() => {
         this.linkCopied = false;
@@ -588,12 +658,17 @@ export class ContentViewComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  /** Any click outside the popover closes it — it is a transient control, not a mode. */
+  /**
+   * Any click outside the popover closes it — it is a transient control, not a mode. Escape
+   * closes it too, and then hands focus back to the toggle so the keyboard user is not dropped at
+   * the top of the document.
+   */
   @HostListener('document:click')
-  closeReaderPanel(): void {
+  closeReaderPanel(restoreFocus = false): void {
     if (!this.readerPanelOpen) return;
     this.readerPanelOpen = false;
     this.cdr.markForCheck();
+    if (restoreFocus) this.readerToggle?.nativeElement.focus();
   }
 
   /** The best title available right now: front matter, then the rendered `<h1>`, then the filename. */
@@ -659,6 +734,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
       this.addHeadingAnchors();
       this.processLinks();
       this.processMedia();
+      this.makeScrollRegionsFocusable();
       this.useHeadingAsBreadcrumbLabel();
       this.cdr.markForCheck();
     });
@@ -838,9 +914,21 @@ export class ContentViewComponent implements OnInit, OnDestroy {
       wrapper.className = 'code-block-wrapper';
       const actions = document.createElement('div');
       actions.className = 'code-actions no-print';
+
+      // Name the language in the block's header bar. marked emits it as a `language-xxx` class on
+      // the <code>; textContent only, so nothing from the document is ever parsed as markup.
+      const language = this.codeLanguage(pre);
+      if (language) {
+        const label = document.createElement('span');
+        label.className = 'code-lang';
+        label.textContent = language;
+        actions.appendChild(label);
+      }
+
       const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
       copyBtn.className = 'copy-btn';
-      copyBtn.setAttribute('aria-label', this.i18n.t('blog.content.copyCode'));
+      copyBtn.title = this.i18n.t('blog.content.copyCode');
       this.setCopyBtnState(copyBtn, 'idle');
       copyBtn.addEventListener('click', () => {
         if (!window.isSecureContext || !navigator.clipboard) {
@@ -850,6 +938,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
         }
         navigator.clipboard.writeText(pre.innerText).then(() => {
           this.setCopyBtnState(copyBtn, 'success');
+          this.announce(this.i18n.t('blog.content.copied'));
           setTimeout(() => this.setCopyBtnState(copyBtn, 'idle'), 2000);
         }).catch(() => {
           this.setCopyBtnState(copyBtn, 'error');
@@ -860,6 +949,39 @@ export class ContentViewComponent implements OnInit, OnDestroy {
       pre.parentNode?.insertBefore(wrapper, pre);
       wrapper.appendChild(actions);
       wrapper.appendChild(pre);
+      if (language) pre.dataset['codeLanguage'] = language;
+    });
+  }
+
+  /** `csharp` from `<code class="language-csharp">`, or '' for an untagged fence / mermaid. */
+  private codeLanguage(pre: HTMLElement): string {
+    const source = pre.querySelector('code') ?? pre;
+    const match = Array.from(source.classList)
+      .map(name => /^language-([\w#+.-]+)$/.exec(name)?.[1] ?? '')
+      .find(Boolean);
+    return match && match !== 'none' ? match : '';
+  }
+
+  /**
+   * A code block or table wider than the column scrolls sideways, which a mouse or touch user can
+   * do and a keyboard user cannot — unless the region can take focus. Only the ones that actually
+   * overflow get a tab stop, so a page of short snippets does not become a page of tab stops.
+   */
+  private makeScrollRegionsFocusable(): void {
+    const el = this.contentDiv?.nativeElement;
+    if (!el) return;
+    el.querySelectorAll<HTMLElement>('pre, table').forEach(region => {
+      if (region.scrollWidth > region.clientWidth + 1) {
+        region.tabIndex = 0;
+        region.classList.add('scroll-region');
+        // A focusable <pre> has no role of its own, so name it as a region ("csharp code") for
+        // the screen reader that lands on it; a <table> already announces itself.
+        const language = region.dataset['codeLanguage'];
+        if (region.tagName === 'PRE' && language) {
+          region.setAttribute('role', 'region');
+          region.setAttribute('aria-label', this.i18n.t('blog.content.codeLanguage', { language }));
+        }
+      }
     });
   }
 
@@ -887,6 +1009,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.announceTimer);
     window.removeEventListener('scroll', this.scrollHandler);
     this.destroy$.next();
     this.destroy$.complete();

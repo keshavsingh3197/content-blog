@@ -135,6 +135,19 @@
 
 .empty-state-lg { padding: clamp(3rem, 12vh, 6rem) 1.5rem; }
 
+/* For an in-list "nothing matched" — same voice as the full empty state, without the page-sized
+   padding that pushed the rest of the folder off a phone screen. */
+.empty-state-compact { padding: 1.5rem 1.25rem; gap: 0.6rem; }
+.empty-state-compact .empty-state-icon { font-size: 1.5rem; }
+
+/* A load failure: tinted like a danger alert so it is not mistaken for "nothing here". */
+.load-error {
+  border-style: solid;
+  border-color: var(--accent-danger-soft);
+  background: linear-gradient(var(--accent-danger-soft), var(--accent-danger-soft)), var(--bg-primary);
+}
+.load-error .load-error-icon { color: var(--accent-danger); opacity: 1; }
+
 .empty-state-icon { font-size: 2rem; color: var(--text-muted); opacity: 0.6; }
 
 .empty-state-title {

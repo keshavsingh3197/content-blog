@@ -492,6 +492,13 @@ body.palette-open .reading-progress-track { display: none; }
   .nav-badge { position: static; margin-left: auto; }
 
   &:hover { background: var(--accent-soft); color: var(--accent); }
+
+  /* The page the reader is on, marked in the drawer the same way the TOC marks its section. */
+  &.drawer-link-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
 }
 
 .drawer-divider {
@@ -559,3 +566,23 @@ body.palette-open .reading-progress-track { display: none; }
 /* The page behind a drawer must not scroll — on a phone the scroll otherwise continues into the
    article the moment the drawer's own list reaches its end. */
 body.drawer-open { overflow: hidden; }
+
+/* Bookmarks / tags icon while that page is open: same treatment as hover, so "you are here" reads
+   at a glance in the bar and not only to assistive tech (which gets aria-current). */
+.nav-icon-btn.nav-icon-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Visible keyboard focus inside the drawer and the topic menu; both sit on surfaces where the
+   global outline was hard to see against the hover tint. */
+.drawer-link,
+.drawer-sublink,
+.drawer-group-summary,
+.topic-menu-item {
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
