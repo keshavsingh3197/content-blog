@@ -13,6 +13,7 @@ import { TreeStateService } from './file-tree/tree-state.service';
 import { SearchLauncherComponent } from './search/search-launcher.component';
 import { RevealDirective } from '../../shared/directives/reveal.directive';
 import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { parseDocName } from '../../core/utils/doc-name';
 
 /**
@@ -50,7 +51,7 @@ function normalizeFolderName(name: string): string {
   selector: 'app-home',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule, FileTreeComponent, SearchLauncherComponent, RevealDirective, LoadingStateComponent],
+  imports: [CommonModule, RouterModule, FileTreeComponent, SearchLauncherComponent, RevealDirective, LoadingStateComponent, LoadErrorComponent],
   template: `
     <section class="hero-section">
       <div class="hero-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -107,22 +108,29 @@ function normalizeFolderName(name: string): string {
         <h2 class="section-heading">
           <i class="fas fa-layer-group" aria-hidden="true"></i>{{ i18n.t('blog.section.browseTopics') }}
         </h2>
-        <app-loading-state *ngIf="loading" variant="cards" [count]="6" />
-        <div class="topic-grid" *ngIf="!loading">
-          <button
+        <app-loading-state *ngIf="loading" variant="cards" [count]="6"
+                           [message]="i18n.t('common.state.loading')" />
+        <!-- A failed structure.json used to fall through to an empty grid and "This folder is
+             empty." — wrong, and with no way to recover short of reloading the site. -->
+        <app-load-error *ngIf="loadFailed" [message]="i18n.t('blog.library.loadFailed')"
+                        (retry)="load()" />
+        <!-- Real links, not buttons that navigate: middle-click / open-in-new-tab work, and the
+             accessible name is the card's own title and description. -->
+        <div class="topic-grid" *ngIf="!loading && !loadFailed">
+          <a
             class="topic-card"
             *ngFor="let card of cards(); let i = index"
             [appReveal]="i * 45"
-            (click)="navigateToTopic(card)"
-            [attr.aria-label]="i18n.t('blog.nav.browseFolder', { name: cardLabel(card) })"
+            [routerLink]="['/folder']"
+            [queryParams]="{ path: card.node.path }"
           >
             <span class="topic-icon-chip" [style.background]="card.color">
               <i class="fas topic-icon" [ngClass]="card.icon" aria-hidden="true"></i>
             </span>
             <span class="topic-title">{{ cardLabel(card) }}</span>
             <span class="topic-count">{{ cardDescription(card) }}</span>
-            <span class="topic-arrow"><i class="fas fa-arrow-right" aria-hidden="true"></i></span>
-          </button>
+            <span class="topic-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+          </a>
         </div>
       </section>
 
@@ -152,7 +160,7 @@ function normalizeFolderName(name: string): string {
       </section>
 
       <!-- Full tree -->
-      <section class="home-block">
+      <section class="home-block" *ngIf="!loadFailed">
         <div class="sidebar-panel">
           <div class="panel-title">
             <i class="fas fa-folder-tree" aria-hidden="true"></i>
@@ -174,7 +182,8 @@ function normalizeFolderName(name: string): string {
             (fileSelected)="onFileSelected($event)">
           </app-file-tree>
 
-          <app-loading-state *ngIf="loading" variant="rows" [count]="5" />
+          <app-loading-state *ngIf="loading" variant="rows" [count]="5"
+                             [message]="i18n.t('common.state.loading')" />
 
           <p class="tags-empty" *ngIf="!loading && nodes.length === 0">
             <i class="fas fa-circle-info" aria-hidden="true"></i>{{ i18n.t('blog.folder.empty') }}
@@ -200,6 +209,8 @@ export class HomeComponent implements OnInit {
   fileCount = 0;
   tagCount = 0;
   loading = true;
+  /** structure.json could not be fetched — distinct from a library that is genuinely empty. */
+  loadFailed = false;
 
   /**
    * The cards, from config. The fallback is empty rather than a duplicate list: the seeded config
@@ -282,9 +293,17 @@ export class HomeComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  /** Fetch (or re-fetch, from the retry button) the navigation tree everything here is built from. */
+  load(): void {
     this.loading = true;
+    this.loadFailed = false;
+    this.cdr.markForCheck();
     this.contentService.getStructure().subscribe({
       next: nodes => {
+        this.loadFailed = this.contentService.structureFailed();
         this.nodes = nodes;
         this.topFolders = nodes.filter(n => n.isDirectory);
         this.fileCount = this.contentService.countFiles(nodes);
@@ -295,6 +314,7 @@ export class HomeComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
+        this.loadFailed = true;
         this.cdr.markForCheck();
       },
     });
@@ -307,10 +327,6 @@ export class HomeComponent implements OnInit {
   toggleAll(): void {
     if (this.tree.isAllCollapsed) this.tree.expandAll(this.nodes);
     else this.tree.collapseAll();
-  }
-
-  navigateToTopic(card: ResolvedCard): void {
-    void this.router.navigate(['/folder'], { queryParams: { path: card.node.path } });
   }
 
   onFileSelected(node: FileNode): void {

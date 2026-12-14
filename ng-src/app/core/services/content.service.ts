@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { tap, catchError, map, shareReplay } from 'rxjs/operators';
@@ -45,6 +45,14 @@ export class ContentService {
   /** Shared in-flight/settled structure request, so simultaneous subscribers issue one fetch. */
   private structureRequest$?: Observable<FileNode[]>;
 
+  /**
+   * True when the last attempt to fetch `structure.json` failed. getStructure() still emits an
+   * empty tree in that case (every caller keeps working), so this is how a page tells "the library
+   * is empty" apart from "the library could not be reached" and offers a retry for the latter.
+   */
+  private readonly structureFailedSignal = signal(false);
+  readonly structureFailed = this.structureFailedSignal.asReadonly();
+
   constructor(private http: HttpClient) {}
 
   getStructure(): Observable<FileNode[]> {
@@ -58,8 +66,14 @@ export class ContentService {
     this.structureRequest$ ??= this.http.get<FileNode>('structure.json').pipe(
       map(root => root.children ?? []),
       tap({
-        next: data => this.structureSubject.next(data),
-        error: () => { this.structureRequest$ = undefined; },
+        next: data => {
+          this.structureFailedSignal.set(false);
+          this.structureSubject.next(data);
+        },
+        error: () => {
+          this.structureFailedSignal.set(true);
+          this.structureRequest$ = undefined;
+        },
       }),
       shareReplay({ bufferSize: 1, refCount: false }),
       catchError(() => of([] as FileNode[]))

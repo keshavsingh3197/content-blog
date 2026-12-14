@@ -70,6 +70,7 @@ export const FALLBACK_STRINGS: Readonly<Record<string, string>> = {
   'blog.search.selectHint': 'to open',
   'blog.search.closeHint': 'to close',
   'blog.search.emptyPrompt': 'Start typing to search the library.',
+  'blog.library.loadFailed': 'The library could not be loaded. Check your connection and try again.',
 
   // ── Content view ──────────────────────────────────────────────────────────────────────────
   'blog.content.contents': 'Contents',
@@ -100,6 +101,7 @@ export const FALLBACK_STRINGS: Readonly<Record<string, string>> = {
   'blog.content.widthWide': 'Wide',
   'blog.content.resetSettings': 'Reset',
   'blog.content.progress': 'Reading progress',
+  'blog.content.codeLanguage': '{language} code',
 
   // ── Bookmarks & history ───────────────────────────────────────────────────────────────────
   'blog.bookmarks.title': 'Reading list',
@@ -108,6 +110,7 @@ export const FALLBACK_STRINGS: Readonly<Record<string, string>> = {
   'blog.bookmarks.add': 'Save to reading list',
   'blog.bookmarks.remove': 'Remove from reading list',
   'blog.bookmarks.saved': 'Saved',
+  'blog.bookmarks.removed': 'Removed from reading list',
   'blog.bookmarks.empty': 'No saved documents yet. Use the bookmark button on any article.',
   'blog.bookmarks.historyTitle': 'Recently read',
   'blog.bookmarks.historyEmpty': 'Nothing read yet.',
