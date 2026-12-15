@@ -32,8 +32,10 @@ dotnet build server/Blog.Admin.Api/Blog.Admin.Api.csproj
 dotnet build content-blog.sln          # only the code/ samples
 ```
 
-There are **no tests and no lint/typecheck scripts anywhere in this repo** — `ng build` (strict
-templates + `strict` TS) and `dotnet build` are the only verification. CI runs both (the `api` job
+There is **no lint/typecheck script and no Angular test runner** — `ng build` (strict templates +
+`strict` TS) and `dotnet build` are the main verification. The one exception is `npm test`: plain
+`node --test` over `ng-src/**/*.test.ts` (Node's native type stripping, no test dependency), which
+covers the framework-free language modules in `core/i18n/`. CI runs both (the `api` job
 was added for the second one). In this WSL shell `node` is
 not runnable (only the Windows npm shims), so frontend changes usually have to be verified by
 reading, or by asking the user to run the build.
@@ -92,14 +94,26 @@ rows, so **don't hardcode display text or URLs** — add a config/i18n key and r
 accessors (which handle the not-yet-loaded case; nothing throws, the `fallback` argument is only
 what to paint before the API answers).
 
-`I18nService.t()` resolves **catalogue → `core/i18n/fallback-strings.ts` → the key itself**. The
-package's own `t()` renders a missing key *as the key*, which was fine while every key shipped
-together with its catalogue seed and is not fine for a feature that lands ahead of the database
-edit — the reader gets `blog.content.textSize` where a label belongs. The catalogue still wins for
-every key it defines, in every language, so translating remains a database edit and nothing in that
-table can override a translator. **Add a key to `FALLBACK_STRINGS` whenever you render one**; the
-consequence of forgetting is a debug token on the page, not a build failure. `has(key)` reports
-whether the catalogue itself defines a key, for the places that would rather render nothing.
+**Languages: `hi` and `en` only.** `I18nService` resolves the language itself, synchronously, before
+any request (`core/i18n/locale-resolution.ts`, mirrored by a pre-boot script in `index.html`): the
+shared `ks_lang` cookie → the legacy `localStorage` key (`i18n.persistkey`, default `ks_locale`) →
+`navigator.languages` → the configured default → `en`. A pick writes the cookie (`Domain=.keshavsingh.in`
+only on that domain) and the legacy key, so it follows the visitor to every keshavsingh.in app. It is
+handed to the package through a custom `LocaleStorage` — the package itself is unchanged — because
+the package only consulted the browser once its manifest had loaded.
+
+`I18nService.t()` resolves **catalogue → the active language's table in
+`core/i18n/fallback-strings.ts` → the key itself**. The package's own `t()` renders a missing key
+*as the key*; and the IdP fills a language's untranslated keys from its fallback language, so a
+Hindi bundle hands back English sentences. So the catalogue wins only when its text is in the
+active language's script (`matchesScript`): a Hindi entry with no Devanagari, or an English entry
+with some, is treated as a gap and the built-in text for that language is used. **Add every key you
+render to BOTH `FALLBACK_STRINGS_EN` and `FALLBACK_STRINGS_HI`** — `npm test` fails if the two
+tables differ in keys or placeholders. Text is never stored translated: keep a key (toasts, load
+errors, comment errors) and translate where it renders, so a language switch re-renders it. Dates
+and numbers go through `i18n.formatDate` / `formatNumber` (`hi-IN` / `en-IN`), never the `date` pipe.
+API errors carry a machine `code` (see `Program.cs`) that maps to `blog.errors.{code}`; the server's
+English sentence is never shown. `has(key)` reports whether the catalogue itself defines a key.
 
 ## Anonymous surface on the API
 

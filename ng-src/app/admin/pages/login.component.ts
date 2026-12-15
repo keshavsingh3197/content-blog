@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 
 /**
  * Sign-in is centralized at the identity provider (admin.keshavsingh.in). This route no longer
@@ -12,8 +13,8 @@ import { AuthService } from '../../core/services/auth.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sso-redirect">
-      <i class="fas fa-shield-halved"></i>
-      <p>Redirecting to sign in…</p>
+      <i class="fas fa-shield-halved" aria-hidden="true"></i>
+      <p role="status">{{ i18n.t('blog.admin.redirecting') }}</p>
     </div>
   `,
   styles: [`
@@ -26,6 +27,7 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class LoginComponent {
   private auth = inject(AuthService);
+  readonly i18n = inject(I18nService);
 
   constructor() {
     // Return to the console root after a successful sign-in (hash route on GitHub Pages).

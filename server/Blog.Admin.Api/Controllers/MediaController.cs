@@ -63,12 +63,12 @@ public sealed class MediaController : ControllerBase
     {
         // Validate at the boundary with an allowlist of type and size.
         if (file is null || file.Length == 0)
-            return BadRequest(new { error = "No file was uploaded." });
+            return BadRequest(new { error = "No file was uploaded.", code = "noFile" });
         if (file.Length > _opts.MaxFileBytes)
-            return BadRequest(new { error = $"File exceeds the {_opts.MaxFileBytes / 1024 / 1024} MB limit." });
+            return BadRequest(new { error = $"File exceeds the {_opts.MaxFileBytes / 1024 / 1024} MB limit.", code = "fileTooLarge", maxMb = _opts.MaxFileBytes / 1024 / 1024 });
         if (!_opts.AllowedContentTypes.Contains(file.ContentType) ||
             !ExtByType.TryGetValue(file.ContentType, out var ext))
-            return BadRequest(new { error = "Unsupported file type." });
+            return BadRequest(new { error = "Unsupported file type.", code = "unsupportedFileType" });
 
         // Never trust the client filename for the path. Use a random on-disk name.
         var storedName = $"{Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant()}{ext}";
@@ -82,7 +82,7 @@ public sealed class MediaController : ControllerBase
         if (!MatchesImageSignature(fullPath, file.ContentType))
         {
             System.IO.File.Delete(fullPath);
-            return BadRequest(new { error = "File contents do not match the declared image type." });
+            return BadRequest(new { error = "File contents do not match the declared image type.", code = "fileContentMismatch" });
         }
 
         var asset = new MediaAsset

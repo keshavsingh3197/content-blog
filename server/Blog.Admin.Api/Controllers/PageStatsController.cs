@@ -37,7 +37,7 @@ public sealed class PageStatsController : ControllerBase
     public async Task<ActionResult<PageStatDto>> Get([FromQuery] string path, CancellationToken ct)
     {
         if (!ContentPath.TryNormalize(path, out var contentPath))
-            return BadRequest(new { error = "Unknown document path." });
+            return BadRequest(new { error = "Unknown document path.", code = "unknownPath" });
 
         var stat = await _db.PageStats.Find(s => s.Path == contentPath).FirstOrDefaultAsync(ct);
         return Ok(new PageStatDto(contentPath, stat?.Views ?? 0));
@@ -54,7 +54,7 @@ public sealed class PageStatsController : ControllerBase
     public async Task<ActionResult<PageStatDto>> TrackView(TrackPageViewRequest request, CancellationToken ct)
     {
         if (!ContentPath.TryNormalize(request.Path, out var contentPath))
-            return BadRequest(new { error = "Unknown document path." });
+            return BadRequest(new { error = "Unknown document path.", code = "unknownPath" });
 
         var counted = true;
         try

@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { Comment, CommentsService } from '../../../core/services/comments.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
+import { ApiErrorMessage, apiErrorMessage } from '../../../core/i18n/api-error';
 
 /**
  * The discussion under a document.
@@ -100,7 +101,7 @@ import { LoadingStateComponent } from '../../../shared/components/loading-state/
           [placeholder]="i18n.t('blog.comments.placeholder')"></textarea>
 
         <div class="alert alert-danger comment-error" *ngIf="postError">
-          <i class="fas fa-circle-exclamation me-2"></i>{{ postError }}
+          <i class="fas fa-circle-exclamation me-2" aria-hidden="true"></i>{{ i18n.t(postError.key, postError.params) }}
         </div>
 
         <div class="comment-form-foot">
@@ -140,7 +141,8 @@ export class CommentsComponent implements OnChanges {
   loading = false;
   loadError = false;
   saving = false;
-  postError = '';
+  /** The last failure as a translation key, so it re-renders on a language switch. */
+  postError: ApiErrorMessage | null = null;
 
   draft = '';
   editingId: string | null = null;
@@ -172,7 +174,7 @@ export class CommentsComponent implements OnChanges {
   post(): void {
     if (!this.isValid(this.draft) || this.saving) return;
     this.saving = true;
-    this.postError = '';
+    this.postError = null;
 
     this.comments$.post(this.path, this.draft.trim()).subscribe({
       next: comment => {
@@ -192,7 +194,7 @@ export class CommentsComponent implements OnChanges {
   startEdit(c: Comment): void {
     this.editingId = c.id;
     this.editDraft = c.body;
-    this.postError = '';
+    this.postError = null;
   }
 
   cancelEdit(): void {
@@ -237,7 +239,7 @@ export class CommentsComponent implements OnChanges {
   private load(): void {
     this.comments = [];
     this.editingId = null;
-    this.postError = '';
+    this.postError = null;
     this.loadError = false;
 
     if (!this.path) return;
@@ -261,17 +263,17 @@ export class CommentsComponent implements OnChanges {
   }
 
   /**
-   * Turn a failure into something the reader can act on. The server's own message is used for the
-   * cases it words deliberately (banned, edit window closed, too fast); anything else gets a generic
-   * line rather than leaking a status code or a stack.
+   * Turn a failure into something the reader can act on, in their language. The cases the server
+   * words deliberately (banned, edit window closed, too short) arrive with an error `code` that maps
+   * to `blog.errors.{code}`; anything else gets a generic line rather than a status code or a stack.
+   * The server's English sentence itself is never shown.
    */
-  private messageFor(err: HttpErrorResponse): string {
-    if (err.status === 401) return this.i18n.t('blog.comments.errorSignedOut');
-    if (err.status === 429) return this.i18n.t('blog.comments.errorTooMany');
+  private messageFor(err: HttpErrorResponse): ApiErrorMessage {
+    if (err.status === 401) return { key: 'blog.comments.errorSignedOut' };
+    if (err.status === 429) return { key: 'blog.comments.errorTooMany' };
 
-    const serverMessage = typeof err.error?.error === 'string' ? err.error.error.trim() : '';
-    if ((err.status === 403 || err.status === 400) && serverMessage) return serverMessage;
-
-    return this.i18n.t('blog.comments.errorGeneric');
+    const message = apiErrorMessage(err, 'blog.comments.errorGeneric');
+    const known = this.i18n.t(message.key, message.params) !== message.key;
+    return known && (err.status === 403 || err.status === 400) ? message : { key: 'blog.comments.errorGeneric' };
   }
 }

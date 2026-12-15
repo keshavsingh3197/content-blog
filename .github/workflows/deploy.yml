@@ -49,6 +49,10 @@ jobs:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
         run: npm ci --legacy-peer-deps
 
+      # Language resolution order and Hindi/English key parity (node --test, no extra deps).
+      - name: Unit tests
+        run: npm test
+
       - run: npx ng build --base-href /
 
       - name: Copy index.html as 404.html for SPA routing

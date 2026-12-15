@@ -160,6 +160,10 @@ app.UseForwardedHeaders(); // Must run before anything that reads scheme / clien
 
 // Unified error handling: map expected failures to clean JSON status codes instead of leaking
 // bare 500s / stack traces, and wrap the rest into a generic 500 (fail closed, no internals).
+//
+// Every `{ error }` body in this API also carries a stable machine `code`. The `error` text stays
+// English for logs and older clients; the SPA renders `blog.errors.{code}` from the i18n catalogue,
+// so a Hindi reader gets a Hindi message instead of the server's English sentence.
 app.Use(async (context, next) =>
 {
     try
@@ -172,18 +176,18 @@ app.Use(async (context, next) =>
         // A concurrent create raced the pre-check (or a reuse slipped through): surface as a
         // clean conflict rather than an unhandled duplicate-key 500.
         context.Response.StatusCode = StatusCodes.Status409Conflict;
-        await context.Response.WriteAsJsonAsync(new { error = "That value is already in use." });
+        await context.Response.WriteAsJsonAsync(new { error = "That value is already in use.", code = "duplicateValue" });
     }
     catch (InvalidOperationException) when (!app.Environment.IsDevelopment())
     {
         // e.g. malformed settings import. In development rethrow so the stack is visible.
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(new { error = "The request was not valid." });
+        await context.Response.WriteAsJsonAsync(new { error = "The request was not valid.", code = "invalidRequest" });
     }
     catch (System.Text.Json.JsonException)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(new { error = "The request was not valid JSON." });
+        await context.Response.WriteAsJsonAsync(new { error = "The request was not valid JSON.", code = "invalidJson" });
     }
     catch (FormatException)
     {
@@ -191,7 +195,7 @@ app.Use(async (context, next) =>
         // throws FormatException. Controllers validate ids at the boundary and return 404, so this
         // only catches a path that forgot to — a bad request, not a server fault.
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(new { error = "The request was not valid." });
+        await context.Response.WriteAsJsonAsync(new { error = "The request was not valid.", code = "invalidRequest" });
     }
 });
 

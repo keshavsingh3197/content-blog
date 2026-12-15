@@ -24,8 +24,9 @@ export type { ConfigKey, PublicLocale, RuntimeConfig } from '@keshavsingh3197/we
 export class RuntimeConfigService {
   private readonly client = new RuntimeConfigClient({
     apiBase: inject(IDP_BASE),
-    // The public site titles itself from the central config; the admin app titles per route instead.
-    applyTitle: true,
+    // Off: `siteTitle` is a single-language value, so I18nService titles the document from the
+    // `blog.meta.title` key in the active language instead (and re-titles it on a switch).
+    applyTitle: false,
   });
 
   readonly config = signal<RuntimeConfig | null>(null);
