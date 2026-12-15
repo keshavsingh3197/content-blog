@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '../services/toast.service';
+import { I18nService } from '../../core/services/i18n.service';
 
 @Component({
   selector: 'app-toast-host',
@@ -15,12 +16,13 @@ import { ToastService } from '../services/toast.service';
            [class.fa-circle-check]="t.kind === 'success'"
            [class.fa-circle-exclamation]="t.kind === 'error'"
            [class.fa-circle-info]="t.kind === 'info'" aria-hidden="true"></i>
-        <span>{{ t.message }}</span>
-        <button type="button" (click)="toast.dismiss(t.id)" aria-label="Dismiss notification"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        <span>{{ i18n.t(t.key, t.params) }}</span>
+        <button type="button" (click)="toast.dismiss(t.id)" [attr.aria-label]="i18n.t('blog.admin.toast.dismiss')"><i class="fas fa-xmark" aria-hidden="true"></i></button>
       </div>
     </div>
   `,
 })
 export class ToastHostComponent {
   toast = inject(ToastService);
+  readonly i18n = inject(I18nService);
 }

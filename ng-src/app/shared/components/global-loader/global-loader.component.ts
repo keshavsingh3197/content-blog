@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LoadingService } from '../../../core/services/loading.service';
+import { I18nService } from '../../../core/services/i18n.service';
 
 @Component({
   selector: 'app-global-loader',
@@ -7,14 +8,14 @@ import { LoadingService } from '../../../core/services/loading.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (loading.active()) {
-      <div class="cb-top-progress" role="progressbar" aria-label="Loading">
+      <div class="cb-top-progress" role="progressbar" [attr.aria-label]="i18n.t('common.state.loading')">
         <div class="cb-top-progress-bar"></div>
       </div>
     }
     @if (loading.slow()) {
       <div class="cb-slow-banner" role="status" aria-live="polite">
         <span class="cb-slow-dot" aria-hidden="true"></span>
-        <span>Waking up Content Blog…</span>
+        <span>{{ i18n.t('blog.loader.wakingUp') }}</span>
       </div>
     }
   `,
@@ -82,4 +83,5 @@ import { LoadingService } from '../../../core/services/loading.service';
 })
 export class GlobalLoaderComponent {
   readonly loading = inject(LoadingService);
+  readonly i18n = inject(I18nService);
 }

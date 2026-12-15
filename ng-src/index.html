@@ -108,6 +108,39 @@
     <div class="boot-spinner" aria-hidden="true"></div>
     <div class="boot-label">Loading Content Blog…</div>
   </div>
+  <!--
+    Language before Angular boots, so the boot screen, <html lang> and the tab title are already in
+    the reader's language. Mirrors core/i18n/locale-resolution.ts (ks_lang cookie → legacy
+    localStorage key → navigator.languages → en; only "hi"/"en"); I18nService re-resolves with the
+    configured default once the config has loaded. textContent only — nothing here is parsed as HTML.
+  -->
+  <script>
+    (function () {
+      try {
+        var pick = function (v) {
+          v = (v || '').trim().toLowerCase();
+          return v === 'hi' || v === 'en' ? v : null;
+        };
+        var locale = null;
+        var m = document.cookie.match(/(?:^|;\s*)ks_lang=([^;]*)/);
+        if (m) locale = pick(m[1]);
+        if (!locale) { try { locale = pick(localStorage.getItem('ks_locale')); } catch (e) { /* blocked */ } }
+        if (!locale) {
+          var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+          for (var i = 0; i < langs.length && !locale; i++) locale = pick(String(langs[i]).split('-')[0]);
+        }
+        if (locale !== 'hi') return;
+        document.documentElement.setAttribute('lang', 'hi');
+        document.title = 'Content Blog — इंजीनियरिंग ज्ञानकोश';
+        var desc = document.querySelector('meta[name="description"]');
+        if (desc) desc.setAttribute('content', 'C#/.NET, Azure, AWS, Docker, Kubernetes, SQL, डिज़ाइन पैटर्न और बहुत कुछ पर गहराई से लिखी इंजीनियरिंग गाइड।');
+        var boot = document.getElementById('boot-loader');
+        if (boot) boot.setAttribute('aria-label', 'Content Blog लोड हो रहा है');
+        var label = boot && boot.querySelector('.boot-label');
+        if (label) label.textContent = 'Content Blog लोड हो रहा है…';
+      } catch (e) { /* the English default stands */ }
+    })();
+  </script>
   <app-root></app-root>
 </body>
 </html>

@@ -8,7 +8,8 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build --base-href /",
-    "watch": "ng build --watch --configuration development"
+    "watch": "ng build --watch --configuration development",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"ng-src/**/*.test.ts\""
   },
   "dependencies": {
     "@angular/animations": "^22.1.1",

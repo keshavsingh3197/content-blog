@@ -19,7 +19,8 @@ npm install          # once; needs PACKAGES_READ_TOKEN (see below)
 npm start            # dev server → http://localhost:4200
 npm run build        # → dist/  (Pages artifact is dist/browser, base href "/")
 ```
-No test/lint/typecheck scripts exist in `package.json`; `ng build` is the only verification.
+`npm test` runs `node --test` over `ng-src/**/*.test.ts` (language resolution + both translation
+tables); there is no lint/typecheck script, so `ng build` is otherwise the verification.
 
 Backend:
 ```bash

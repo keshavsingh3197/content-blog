@@ -62,7 +62,7 @@ public sealed partial class ContentController : ControllerBase
         var slug = Slugify(string.IsNullOrWhiteSpace(request.Slug) ? request.Title : request.Slug!);
 
         var clash = await _db.Content.Find(c => c.Folder == folder && c.Slug == slug).AnyAsync();
-        if (clash) return Conflict(new { error = "A topic with that slug already exists in this folder." });
+        if (clash) return Conflict(new { error = "A topic with that slug already exists in this folder.", code = "slugExists" });
 
         var topic = new ContentTopic
         {
@@ -106,7 +106,7 @@ public sealed partial class ContentController : ControllerBase
                 ?? (await _db.Content.Find(c => c.Id == id).Project(c => c.Slug).FirstOrDefaultAsync());
             var clash = await _db.Content
                 .Find(c => c.Folder == folder && c.Slug == slug && c.Id != id).AnyAsync();
-            if (clash) return Conflict(new { error = "A topic with that slug already exists in this folder." });
+            if (clash) return Conflict(new { error = "A topic with that slug already exists in this folder.", code = "slugExists" });
         }
 
         var item = await _db.Content.FindOneAndUpdateAsync<ContentTopic>(c => c.Id == id, update,

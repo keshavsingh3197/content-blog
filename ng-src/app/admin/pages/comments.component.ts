@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../services/toast.service';
 import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
 import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-ui';
+import { I18nService } from '../../core/services/i18n.service';
 
 /**
  * Comment moderation.
@@ -32,11 +33,11 @@ import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-
   template: `
     <section class="page-head">
       <div>
-        <h1 class="page-title">Comments</h1>
-        <p class="page-sub">Reader comments across the blog. Newest first.</p>
+        <h1 class="page-title">{{ i18n.t('blog.admin.nav.comments') }}</h1>
+        <p class="page-sub">{{ i18n.t('blog.admin.comments.subtitle') }}</p>
       </div>
       <button type="button" class="btn-primary" (click)="reload()" [disabled]="loading()" [attr.aria-busy]="loading()">
-        <i class="fas fa-rotate" [class.fa-spin]="loading()" aria-hidden="true"></i> Refresh
+        <i class="fas fa-rotate" [class.fa-spin]="loading()" aria-hidden="true"></i> {{ i18n.t('blog.admin.comments.refresh') }}
       </button>
     </section>
 
@@ -45,10 +46,10 @@ import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-
 
       <brand-data-table
         *ngIf="!loading()"
-        [columns]="columns"
+        [columns]="columns()"
         [rows]="comments()"
         [trackBy]="trackRow"
-        searchPlaceholder="Search by reader, comment text or document…"
+        [searchPlaceholder]="i18n.t('blog.admin.comments.search')"
         defaultSortKey="createdAt"
         defaultSortDir="desc"
       >
@@ -59,55 +60,55 @@ import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-
                 <span>
                   <strong>{{ c.displayName }}</strong>
                   <!-- Plain-text binding, exactly as the public page renders it. -->
-                  <small class="comment-preview">{{ c.body || '(deleted)' }}</small>
+                  <small class="comment-preview">{{ c.body || i18n.t('blog.admin.comments.deletedBody') }}</small>
                 </span>
               </div>
             </td>
             <td><small class="muted">{{ c.path }}</small></td>
-            <td class="muted">{{ c.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+            <td class="muted">{{ i18n.formatDate(c.createdAt, dateTime) }}</td>
             <td>
-              <span class="badge off" *ngIf="c.isDeleted">Deleted</span>
+              <span class="badge off" *ngIf="c.isDeleted">{{ i18n.t('blog.admin.comments.state.deleted') }}</span>
               <span class="badge off" *ngIf="c.isHidden && !c.isDeleted"
-                    [title]="c.hiddenReason || ''">Hidden</span>
-              <span class="badge on" *ngIf="!c.isHidden && !c.isDeleted">Visible</span>
+                    [title]="c.hiddenReason || ''">{{ i18n.t('blog.admin.comments.state.hidden') }}</span>
+              <span class="badge on" *ngIf="!c.isHidden && !c.isDeleted">{{ i18n.t('blog.admin.comments.state.visible') }}</span>
             </td>
             <td class="row-actions">
               <ng-container *ngIf="!c.isDeleted">
-                <button type="button" class="icon-btn" *ngIf="!c.isHidden" title="Hide from the page"
-                        aria-label="Hide from the page"
+                <button type="button" class="icon-btn" *ngIf="!c.isHidden" [title]="i18n.t('blog.admin.comments.hide')"
+                        [attr.aria-label]="i18n.t('blog.admin.comments.hide')"
                         (click)="hide(c)"><i class="fas fa-eye-slash" aria-hidden="true"></i></button>
-                <button type="button" class="icon-btn" *ngIf="c.isHidden" title="Put back on the page"
-                        aria-label="Put back on the page"
+                <button type="button" class="icon-btn" *ngIf="c.isHidden" [title]="i18n.t('blog.admin.comments.unhide')"
+                        [attr.aria-label]="i18n.t('blog.admin.comments.unhide')"
                         (click)="unhide(c)"><i class="fas fa-eye" aria-hidden="true"></i></button>
-                <button type="button" class="icon-btn danger" title="Delete permanently"
-                        aria-label="Delete permanently"
+                <button type="button" class="icon-btn danger" [title]="i18n.t('blog.admin.comments.deletePermanently')"
+                        [attr.aria-label]="i18n.t('blog.admin.comments.deletePermanently')"
                         (click)="remove(c)"><i class="fas fa-trash" aria-hidden="true"></i></button>
               </ng-container>
-              <button type="button" class="icon-btn danger" title="Stop this account commenting"
-                      [attr.aria-label]="'Stop ' + c.displayName + ' commenting'"
+              <button type="button" class="icon-btn danger" [title]="i18n.t('blog.admin.comments.ban')"
+                      [attr.aria-label]="i18n.t('blog.admin.comments.banAria', { name: c.displayName })"
                       (click)="ban(c)" *ngIf="!isBanned(c.userId)">
                 <i class="fas fa-user-slash" aria-hidden="true"></i>
               </button>
-              <button type="button" class="icon-btn" title="Allow this account to comment again"
-                      [attr.aria-label]="'Allow ' + c.displayName + ' to comment again'"
+              <button type="button" class="icon-btn" [title]="i18n.t('blog.admin.comments.unban')"
+                      [attr.aria-label]="i18n.t('blog.admin.comments.unbanAria', { name: c.displayName })"
                       (click)="unban(c.userId)" *ngIf="isBanned(c.userId)">
                 <i class="fas fa-user-check" aria-hidden="true"></i>
               </button>
             </td>
           </tr>
         </ng-template>
-        <div table-empty>No comments to show.</div>
+        <div table-empty>{{ i18n.t('blog.admin.comments.empty') }}</div>
       </brand-data-table>
     </div>
 
     <div class="panel" *ngIf="bans().length">
-      <h2 class="panel-heading">Blocked from commenting</h2>
+      <h2 class="panel-heading">{{ i18n.t('blog.admin.comments.blockedTitle') }}</h2>
       <brand-data-table
-        [columns]="banColumns"
+        [columns]="banColumns()"
         [rows]="bans()"
         [trackBy]="trackBanRow"
         [paginate]="false"
-        searchPlaceholder="Search blocked readers…"
+        [searchPlaceholder]="i18n.t('blog.admin.comments.searchBlocked')"
         defaultSortKey="createdAt"
         defaultSortDir="desc"
       >
@@ -115,16 +116,16 @@ import { BrandDataTableComponent, BrandTableColumn } from '@keshavsingh3197/web-
           <tr>
             <td><strong>{{ b.displayName }}</strong></td>
             <td class="muted">{{ b.reason || '—' }}</td>
-            <td class="muted">{{ b.createdAt | date: 'dd MMM yyyy' }}</td>
+            <td class="muted">{{ i18n.formatDate(b.createdAt) }}</td>
             <td class="row-actions">
-              <button type="button" class="icon-btn" title="Unblock" (click)="unban(b.userId)"
-                      [attr.aria-label]="'Unblock ' + b.displayName">
+              <button type="button" class="icon-btn" [title]="i18n.t('blog.admin.comments.unblock')" (click)="unban(b.userId)"
+                      [attr.aria-label]="i18n.t('blog.admin.comments.unblockAria', { name: b.displayName })">
                 <i class="fas fa-user-check" aria-hidden="true"></i>
               </button>
             </td>
           </tr>
         </ng-template>
-        <div table-empty>Nobody is blocked.</div>
+        <div table-empty>{{ i18n.t('blog.admin.comments.noneBlocked') }}</div>
       </brand-data-table>
     </div>
   `
@@ -137,28 +138,39 @@ export class AdminCommentsComponent implements OnInit {
   /**
    * `value` feeds search, sort and the filter dropdowns, so each returns the text its cell shows.
    * Document and State are `filterable`, which replaces the old path box and the "show hidden &
-   * deleted" checkbox with dropdowns of the values actually present.
+   * deleted" checkbox with dropdowns of the values actually present. Computed, so the headings and
+   * state text follow a language switch.
    */
-  readonly columns: BrandTableColumn<ModeratedComment>[] = [
-    { key: 'comment', label: 'Comment', value: c => `${c.displayName} ${c.body ?? ''}` },
-    { key: 'path', label: 'Document', value: c => c.path, filterable: true },
-    { key: 'createdAt', label: 'Posted', value: c => c.createdAt },
-    { key: 'state', label: 'State', value: c => this.state(c), filterable: true },
-    { key: 'actions', label: '' },
-  ];
+  readonly columns = computed<BrandTableColumn<ModeratedComment>[]>(() => {
+    const t = (key: string) => this.i18n.t(key);
+    return [
+      { key: 'comment', label: t('blog.admin.col.comment'), value: c => `${c.displayName} ${c.body ?? ''}` },
+      { key: 'path', label: t('blog.admin.col.document'), value: c => c.path, filterable: true },
+      { key: 'createdAt', label: t('blog.admin.col.posted'), value: c => c.createdAt },
+      { key: 'state', label: t('blog.admin.col.state'), value: c => this.state(c), filterable: true },
+      { key: 'actions', label: '' },
+    ];
+  });
 
-  readonly banColumns: BrandTableColumn<CommentBan>[] = [
-    { key: 'displayName', label: 'Reader', value: b => b.displayName },
-    { key: 'reason', label: 'Reason', value: b => b.reason ?? '' },
-    { key: 'createdAt', label: 'Since', value: b => b.createdAt },
-    { key: 'actions', label: '' },
-  ];
+  readonly banColumns = computed<BrandTableColumn<CommentBan>[]>(() => {
+    const t = (key: string) => this.i18n.t(key);
+    return [
+      { key: 'displayName', label: t('blog.admin.col.reader'), value: b => b.displayName },
+      { key: 'reason', label: t('blog.admin.col.reason'), value: b => b.reason ?? '' },
+      { key: 'createdAt', label: t('blog.admin.col.since'), value: b => b.createdAt },
+      { key: 'actions', label: '' },
+    ];
+  });
+
+  /** Date and time for the "Posted" column, in the active language. */
+  readonly dateTime: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
 
   private state(c: ModeratedComment): string {
-    if (c.isDeleted) return 'Deleted';
-    return c.isHidden ? 'Hidden' : 'Visible';
+    if (c.isDeleted) return this.i18n.t('blog.admin.comments.state.deleted');
+    return this.i18n.t(c.isHidden ? 'blog.admin.comments.state.hidden' : 'blog.admin.comments.state.visible');
   }
 
+  readonly i18n = inject(I18nService);
   private readonly api = inject(CommentsService);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
@@ -181,7 +193,7 @@ export class AdminCommentsComponent implements OnInit {
           this.loading.set(false);
         },
         error: (e) => {
-          this.toast.fromError(e, 'Could not load comments.');
+          this.toast.fromError(e, 'blog.admin.comments.loadFailed');
           this.loading.set(false);
         },
       });
@@ -192,15 +204,15 @@ export class AdminCommentsComponent implements OnInit {
   }
 
   hide(c: ModeratedComment): void {
-    const reason = prompt('Why is this being hidden? (optional, for the record)') ?? undefined;
+    const reason = prompt(this.i18n.t('blog.admin.comments.hideReason')) ?? undefined;
     this.api.hide(c.id, reason)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.patch(c.id, { isHidden: true, hiddenReason: reason ?? null });
-          this.toast.success('Comment hidden.');
+          this.toast.success('blog.admin.comments.hidden');
         },
-        error: (e) => this.toast.fromError(e, 'Could not hide that comment.'),
+        error: (e) => this.toast.fromError(e, 'blog.admin.comments.hideFailed'),
       });
   }
 
@@ -210,42 +222,42 @@ export class AdminCommentsComponent implements OnInit {
       .subscribe({
         next: () => {
           this.patch(c.id, { isHidden: false, hiddenReason: null });
-          this.toast.success('Comment restored.');
+          this.toast.success('blog.admin.comments.restored');
         },
-        error: (e) => this.toast.fromError(e, 'Could not restore that comment.'),
+        error: (e) => this.toast.fromError(e, 'blog.admin.comments.restoreFailed'),
       });
   }
 
   remove(c: ModeratedComment): void {
-    if (!confirm(`Delete this comment by ${c.displayName}? The text cannot be recovered.`)) return;
+    if (!confirm(this.i18n.t('blog.admin.comments.confirmDelete', { name: c.displayName }))) return;
 
     this.api.remove(c.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.patch(c.id, { isDeleted: true, body: '' });
-          this.toast.success('Comment deleted.');
+          this.toast.success('blog.admin.comments.deleted');
         },
-        error: (e) => this.toast.fromError(e, 'Could not delete that comment.'),
+        error: (e) => this.toast.fromError(e, 'blog.admin.comments.deleteFailed'),
       });
   }
 
   ban(c: ModeratedComment): void {
     if (c.userId === this.auth.user()?.id) {
-      this.toast.error('You cannot block your own account.');
+      this.toast.error('blog.admin.comments.cannotBlockSelf');
       return;
     }
-    if (!confirm(`Stop ${c.displayName} from posting new comments?`)) return;
+    if (!confirm(this.i18n.t('blog.admin.comments.confirmBan', { name: c.displayName }))) return;
 
-    const reason = prompt('Reason (optional, for the record)') ?? undefined;
+    const reason = prompt(this.i18n.t('blog.admin.comments.banReason')) ?? undefined;
     this.api.ban(c.userId, reason)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ban => {
           this.bans.set([ban, ...this.bans().filter(b => b.userId !== ban.userId)]);
-          this.toast.success(`${ban.displayName} can no longer comment.`);
+          this.toast.success('blog.admin.comments.banned', { name: ban.displayName });
         },
-        error: (e) => this.toast.fromError(e, 'Could not block that account.'),
+        error: (e) => this.toast.fromError(e, 'blog.admin.comments.banFailed'),
       });
   }
 
@@ -255,9 +267,9 @@ export class AdminCommentsComponent implements OnInit {
       .subscribe({
         next: () => {
           this.bans.set(this.bans().filter(b => b.userId !== userId));
-          this.toast.success('Account unblocked.');
+          this.toast.success('blog.admin.comments.unbanned');
         },
-        error: (e) => this.toast.fromError(e, 'Could not unblock that account.'),
+        error: (e) => this.toast.fromError(e, 'blog.admin.comments.unbanFailed'),
       });
   }
 
@@ -269,7 +281,7 @@ export class AdminCommentsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: rows => this.bans.set(rows),
-        error: (e) => this.toast.fromError(e, 'Could not load the block list.'),
+        error: (e) => this.toast.fromError(e, 'blog.admin.comments.bansLoadFailed'),
       });
   }
 

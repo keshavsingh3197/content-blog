@@ -1,6 +1,6 @@
 import {
   Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener,
-  ChangeDetectionStrategy, ChangeDetectorRef, effect, inject
+  ChangeDetectionStrategy, ChangeDetectorRef, effect, inject, untracked
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -63,10 +63,10 @@ interface TagChip {
 
       <!-- A failed fetch is usually transient (offline, a cold CDN edge), so offer the retry
            right here; a malformed path cannot succeed on retry and gets the way home instead. -->
-      <app-load-error *ngIf="error && currentPath" [message]="error" (retry)="retry()" />
+      <app-load-error *ngIf="error && currentPath" [message]="i18n.t(error)" (retry)="retry()" />
       <div class="empty-state" *ngIf="error && !currentPath" role="alert">
         <i class="fas fa-triangle-exclamation empty-state-icon" aria-hidden="true"></i>
-        <p class="empty-state-text">{{ error }}</p>
+        <p class="empty-state-text">{{ i18n.t(error) }}</p>
         <div class="empty-state-actions">
           <a class="btn-solid" [routerLink]="['/']">
             <i class="fas fa-house" aria-hidden="true"></i>{{ i18n.t('blog.notFound.home') }}
@@ -354,6 +354,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
 
   content = '';
   loading = true;
+  /** Translation key of the load failure, or '' — translated in the template so it follows a switch. */
   error = '';
   fileName = '';
   docTitle = '';
@@ -441,6 +442,16 @@ export class ContentViewComponent implements OnInit, OnDestroy {
     });
   });
 
+  /**
+   * The heading anchors and code-block buttons are built with the DOM API after the markdown
+   * renders, so Angular's bindings never see them. Re-label them whenever the language (or its
+   * catalogue) changes; `t()` reads both signals, which is what subscribes this effect to them.
+   */
+  private readonly localeEffect = effect(() => {
+    this.i18n.t('blog.content.copy');
+    untracked(() => this.relabelInjectedControls());
+  });
+
   private destroy$ = new Subject<void>();
   /** Fires from the error state's retry button; re-runs the load for the current route. */
   private readonly retry$ = new Subject<void>();
@@ -484,7 +495,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
         const path = normalizeContentPath(params['path']);
         if (!path) {
           this.resetDocumentState();
-          this.error = this.i18n.t('blog.content.loadFailed');
+          this.error = 'blog.content.loadFailed';
           this.loading = false;
           this.cdr.markForCheck();
           return EMPTY;
@@ -507,7 +518,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
         // route subscription, and every later navigation to another document would do nothing.
         return this.contentService.getFile(path).pipe(
           catchError(() => {
-            this.error = this.i18n.t('blog.content.loadFailed');
+            this.error = 'blog.content.loadFailed';
             this.loading = false;
             this.cdr.markForCheck();
             return EMPTY;
@@ -546,7 +557,7 @@ export class ContentViewComponent implements OnInit, OnDestroy {
         });
       },
       error: () => {
-        this.error = this.i18n.t('blog.content.loadFailed');
+        this.error = 'blog.content.loadFailed';
         this.loading = false;
         this.cdr.markForCheck();
       }
@@ -985,7 +996,28 @@ export class ContentViewComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Applies the active language to every control {@link addHeadingAnchors} and friends injected. */
+  private relabelInjectedControls(): void {
+    const el = this.contentDiv?.nativeElement;
+    if (!el) return;
+    const anchorLabel = this.i18n.t('blog.content.copyHeadingLink');
+    el.querySelectorAll<HTMLAnchorElement>('.heading-anchor').forEach(anchor => {
+      anchor.setAttribute('aria-label', anchorLabel);
+      anchor.title = anchorLabel;
+    });
+    el.querySelectorAll<HTMLButtonElement>('.copy-btn').forEach(btn => {
+      btn.title = this.i18n.t('blog.content.copyCode');
+      const state = btn.dataset['state'];
+      this.setCopyBtnState(btn, state === 'success' || state === 'error' ? state : 'idle');
+    });
+    el.querySelectorAll<HTMLElement>('pre[role="region"]').forEach(region => {
+      const language = region.dataset['codeLanguage'];
+      if (language) region.setAttribute('aria-label', this.i18n.t('blog.content.codeLanguage', { language }));
+    });
+  }
+
   private setCopyBtnState(btn: HTMLButtonElement, state: 'idle' | 'success' | 'error'): void {
+    btn.dataset['state'] = state;
     const icon = document.createElement('i');
     icon.className =
       state === 'idle' ? 'fas fa-copy' :

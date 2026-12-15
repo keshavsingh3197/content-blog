@@ -111,7 +111,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
               [ngModel]="i18n.locale()"
               (ngModelChange)="i18n.use($event)"
               [title]="i18n.t('common.label.language')">
-              <option *ngFor="let l of i18n.locales()" [value]="l.code">{{ l.nativeName }}</option>
+              <option *ngFor="let l of i18n.locales()" [value]="l.code" [attr.lang]="l.code">{{ l.nativeName }}</option>
             </select>
           </label>
 
@@ -222,6 +222,16 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; icon: string; label
           <i class="fas fa-bookmark" aria-hidden="true"></i>{{ i18n.t('blog.bookmarks.title') }}
           <span class="nav-badge" *ngIf="library.bookmarkCount()">{{ library.bookmarkCount() }}</span>
         </a>
+
+        <!-- The header's language select is desktop-only, so small screens choose here. -->
+        <div class="drawer-lang" role="group" *ngIf="i18n.showPicker()"
+             [attr.aria-label]="i18n.t('common.label.language')">
+          <i class="fas fa-language" aria-hidden="true"></i>
+          <button type="button" class="drawer-lang-btn" *ngFor="let l of i18n.locales()"
+                  [attr.lang]="l.code" [attr.aria-pressed]="i18n.locale() === l.code"
+                  [class.drawer-lang-active]="i18n.locale() === l.code"
+                  (click)="i18n.use(l.code)">{{ l.nativeName }}</button>
+        </div>
 
         <hr class="drawer-divider">
 

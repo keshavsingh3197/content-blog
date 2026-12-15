@@ -50,7 +50,7 @@ public sealed class CommentsController : ControllerBase
     public async Task<ActionResult<CommentThreadDto>> Thread([FromQuery] string path, CancellationToken ct)
     {
         if (!ContentPath.TryNormalize(path, out var contentPath))
-            return BadRequest(new { error = "Unknown document path." });
+            return BadRequest(new { error = "Unknown document path.", code = "unknownPath" });
 
         // A thread is displayed oldest-first, but an ascending sort with a limit would silently
         // drop the NEWEST comments once a thread exceeds MaxThreadSize. Query the newest tail
@@ -79,10 +79,10 @@ public sealed class CommentsController : ControllerBase
     public async Task<ActionResult<CommentDto>> Create(CreateCommentRequest request, CancellationToken ct)
     {
         if (!ContentPath.TryNormalize(request.Path, out var contentPath))
-            return BadRequest(new { error = "Unknown document path." });
+            return BadRequest(new { error = "Unknown document path.", code = "unknownPath" });
 
         var body = NormalizeBody(request.Body);
-        if (body.Length < 2) return BadRequest(new { error = "Say a little more than that." });
+        if (body.Length < 2) return BadRequest(new { error = "Say a little more than that.", code = "commentTooShort" });
 
         var userId = User.GetUserId();
         if (await IsBannedAsync(userId, ct))
@@ -94,7 +94,7 @@ public sealed class CommentsController : ControllerBase
             _logger.LogWarning("Comment rejected for banned user {UserId} on {Path} at {Timestamp:o}",
                 userId, safePathForLog, DateTime.UtcNow);
             return StatusCode(StatusCodes.Status403Forbidden,
-                new { error = "Commenting is disabled for this account." });
+                new { error = "Commenting is disabled for this account.", code = "commentingDisabled" });
         }
 
         var comment = new Comment
@@ -114,7 +114,7 @@ public sealed class CommentsController : ControllerBase
     public async Task<ActionResult<CommentDto>> Update(string id, UpdateCommentRequest request, CancellationToken ct)
     {
         var body = NormalizeBody(request.Body);
-        if (body.Length < 2) return BadRequest(new { error = "Say a little more than that." });
+        if (body.Length < 2) return BadRequest(new { error = "Say a little more than that.", code = "commentTooShort" });
 
         var userId = User.GetUserId();
         var comment = await _db.Comments.Find(c => c.Id == id && !c.IsDeleted).FirstOrDefaultAsync(ct);
@@ -125,11 +125,11 @@ public sealed class CommentsController : ControllerBase
         // A banned account must not keep editing its comments.
         if (await IsBannedAsync(userId, ct))
             return StatusCode(StatusCodes.Status403Forbidden,
-                new { error = "Commenting is disabled for this account." });
+                new { error = "Commenting is disabled for this account.", code = "commentingDisabled" });
 
         if (DateTime.UtcNow - comment.CreatedAt > EditWindow)
             return StatusCode(StatusCodes.Status403Forbidden,
-                new { error = "Comments can only be edited within 30 minutes of posting." });
+                new { error = "Comments can only be edited within 30 minutes of posting.", code = "editWindowClosed" });
 
         var now = DateTime.UtcNow;
         var updated = await _db.Comments.FindOneAndUpdateAsync<Comment>(
@@ -157,7 +157,7 @@ public sealed class CommentsController : ControllerBase
         // A banned account may not delete its own comments either (admins still moderate).
         if (!isAdmin && await IsBannedAsync(userId, ct))
             return StatusCode(StatusCodes.Status403Forbidden,
-                new { error = "Commenting is disabled for this account." });
+                new { error = "Commenting is disabled for this account.", code = "commentingDisabled" });
 
         // Soft delete, and the body goes: the row is kept for audit, the text is not needed for it.
         await _db.Comments.UpdateOneAsync(c => c.Id == id,
@@ -193,7 +193,7 @@ public sealed class CommentsController : ControllerBase
         if (!string.IsNullOrWhiteSpace(path))
         {
             if (!ContentPath.TryNormalizeFilter(path, out var contentPath))
-                return BadRequest(new { error = "Not a document or folder path." });
+                return BadRequest(new { error = "Not a document or folder path.", code = "notAPath" });
             // Escaped and anchored by ToFilterPattern, so the typed value cannot act as a regex.
             filter = Builders<Comment>.Filter.Regex(c => c.Path,
                 new BsonRegularExpression(ContentPath.ToFilterPattern(contentPath)));
@@ -263,10 +263,10 @@ public sealed class CommentsController : ControllerBase
     public async Task<ActionResult<CommentBanDto>> Ban(CreateCommentBanRequest request, CancellationToken ct)
     {
         var userId = request.UserId.Trim();
-        if (userId.Length == 0) return BadRequest(new { error = "A user id is required." });
+        if (userId.Length == 0) return BadRequest(new { error = "A user id is required.", code = "userIdRequired" });
 
         var adminId = User.GetUserId();
-        if (userId == adminId) return BadRequest(new { error = "You cannot ban yourself." });
+        if (userId == adminId) return BadRequest(new { error = "You cannot ban yourself.", code = "cannotBanSelf" });
 
         // The display name is only ever a label here, taken from what that user last commented as.
         var displayName = await _db.Comments.Find(c => c.UserId == userId)

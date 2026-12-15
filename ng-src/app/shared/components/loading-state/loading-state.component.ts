@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { I18nService } from '../../../core/services/i18n.service';
 
 @Component({
   selector: 'app-loading-state',
@@ -6,7 +7,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (variant() === 'cards') {
-      <div class="cb-skel-cards" role="status" [attr.aria-label]="message()">
+      <div class="cb-skel-cards" role="status" [attr.aria-label]="label()">
         @for (item of items(); track item) {
           <div class="cb-skel-card">
             <div class="cb-skel cb-skel-title"></div>
@@ -18,10 +19,10 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     } @else if (variant() === 'spinner') {
       <div class="cb-loading-spinner" role="status" aria-live="polite">
         <span class="cb-spinner" aria-hidden="true"></span>
-        <span>{{ message() }}</span>
+        <span>{{ label() }}</span>
       </div>
     } @else {
-      <div class="cb-skel-rows" role="status" [attr.aria-label]="message()">
+      <div class="cb-skel-rows" role="status" [attr.aria-label]="label()">
         @for (item of items(); track item) {
           <div class="cb-skel-row">
             <div class="cb-skel cb-skel-row-main"></div>
@@ -109,7 +110,11 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 export class LoadingStateComponent {
   readonly variant = input<'cards' | 'rows' | 'spinner'>('rows');
   readonly count = input(4);
-  readonly message = input('Loading…');
+  /** Overrides the announced text; empty means the translated "Loading…". */
+  readonly message = input('');
+
+  private readonly i18n = inject(I18nService);
+  readonly label = computed(() => this.message() || this.i18n.t('common.state.loading'));
 
   readonly items = computed(() => Array.from({ length: Math.max(1, this.count()) }, (_, i) => i));
 }
